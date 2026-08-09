@@ -28,4 +28,3 @@ def test_settings_normalize_security_lists() -> None:
     assert settings.hosts == ("plugin.example", "localhost")
     assert settings.origins == ("https://plugin.example", "https://chatgpt.com")
     assert settings.alma_session_ttl_seconds == 8 * 60 * 60
-
