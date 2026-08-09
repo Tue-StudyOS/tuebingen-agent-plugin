@@ -1,6 +1,6 @@
 # Contributing
 
-Contributions are welcome. Keep changes narrow, typed, tested, and within the read-only v0.1 boundary.
+Contributions are welcome. Keep changes narrow, typed, tested, and within the read-only v0.2 boundary.
 
 ## Development
 
