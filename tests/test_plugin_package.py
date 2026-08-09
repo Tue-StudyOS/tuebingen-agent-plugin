@@ -12,7 +12,7 @@ def test_plugin_manifest_points_to_real_components() -> None:
     manifest = json.loads((ROOT / ".codex-plugin/plugin.json").read_text())
 
     assert manifest["name"] == "tuebingen-agent-plugin"
-    assert manifest["version"] == "0.1.0"
+    assert manifest["version"] == "0.2.0"
     assert manifest["license"] == "Apache-2.0"
     assert (ROOT / manifest["skills"]).is_dir()
     assert (ROOT / manifest["mcpServers"]).is_file()

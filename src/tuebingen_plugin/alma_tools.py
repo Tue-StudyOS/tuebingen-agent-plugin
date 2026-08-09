@@ -18,6 +18,7 @@ from mcp.types import (
     ToolAnnotations,
 )
 from pydantic import Field
+from tue_api_wrapper.config import AlmaLoginError  # type: ignore[import-untyped]
 
 from tuebingen_plugin.auth import require_identity
 from tuebingen_plugin.config import Settings
@@ -79,8 +80,16 @@ def register_alma_tools(
         return identity.subject, cast(AlmaReadClient, sessions.get(identity.subject))
 
     async def client_call(operation: Callable[[AlmaReadClient], object]) -> object:
-        _, client = resolve()
-        return await anyio.to_thread.run_sync(operation, client)
+        subject, client = resolve()
+        try:
+            result = await anyio.to_thread.run_sync(operation, client)
+        except AlmaLoginError as error:
+            sessions.disconnect(subject)
+            raise PluginError(
+                "session_expired", "The Alma session expired; link Alma again."
+            ) from error
+        sessions.refresh(subject)
+        return result
 
     @server.tool(name="alma_connection_status", annotations=_READ_ONLY, meta=_OAUTH)
     async def connection_status() -> CallToolResult:

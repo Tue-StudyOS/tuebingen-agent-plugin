@@ -86,7 +86,15 @@ def connection_routes(
         finally:
             del username, password
         attempt_limiter.clear(client_key)
-        sessions.put(intent.subject, client)
+        try:
+            sessions.put(intent.subject, client)
+        except PluginError:
+            _close(client)
+            return _message(
+                "Alma authenticated, but the secure session could not be stored. "
+                "Try again later.",
+                503,
+            )
         return _message(
             "Alma connected. You can close this page and return to the agent.", 200
         )
@@ -111,7 +119,7 @@ def connection_routes(
         except PluginError as error:
             return _message(error.message, 400)
         sessions.disconnect(intent.subject)
-        return _message("Alma disconnected. The in-memory session was removed.", 200)
+        return _message("Alma disconnected. The encrypted session was removed.", 200)
 
     return [
         Route("/connect/alma", connect_form, methods=["GET"]),

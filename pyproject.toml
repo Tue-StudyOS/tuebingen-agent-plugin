@@ -4,16 +4,18 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tuebingen-agent-plugin"
-version = "0.1.0"
+version = "0.2.0"
 description = "Hosted read-only Agent Plugin for University of Tuebingen workflows"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.11,<3.14"
 dependencies = [
+  "cryptography>=46,<51",
   "mcp==2.0.0",
   "pydantic-settings>=2.7,<3",
   "pyjwt[crypto]>=2.10,<3",
   "python-multipart>=0.0.20,<1",
+  "requests>=2.32,<3",
   "tue-api-wrapper==0.3.0",
   "uvicorn[standard]>=0.34,<1",
 ]

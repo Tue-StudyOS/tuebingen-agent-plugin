@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 from mcp.server import MCPServer
 from mcp.server.auth.provider import AccessToken
+from tue_api_wrapper.config import AlmaLoginError  # type: ignore[import-untyped]
 
 from tuebingen_plugin.alma_tools import ALMA_TOOL_NAMES, register_alma_tools
 from tuebingen_plugin.config import Settings
@@ -224,3 +225,28 @@ async def test_private_tool_rejects_missing_scope() -> None:
     assert result.is_error is True
     assert result.structured_content is not None
     assert result.structured_content["error"]["code"] == "not_authorized"
+
+
+@pytest.mark.asyncio
+async def test_expired_upstream_login_invalidates_linked_session() -> None:
+    class _ExpiredClient(_Client):
+        def fetch_account_profile(self) -> object:
+            raise AlmaLoginError("redirected to login")
+
+    server = MCPServer("test")
+    sessions = AlmaSessionRegistry(ttl_seconds=3600)
+    sessions.put("auth0|student", _ExpiredClient())
+    register_alma_tools(
+        server,
+        settings=_settings(),
+        sessions=sessions,
+        intents=ConnectionIntentRegistry(ttl_seconds=600),
+        token_provider=_token,
+    )
+
+    result = await server.call_tool("alma_profile", {})
+
+    assert result.is_error is True
+    assert result.structured_content is not None
+    assert result.structured_content["error"]["code"] == "session_expired"
+    assert sessions.status("auth0|student") == {"connected": False}

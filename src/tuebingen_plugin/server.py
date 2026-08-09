@@ -14,6 +14,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import BaseRoute, Route
 from starlette.types import ASGIApp
+from tue_api_wrapper.client import AlmaClient  # type: ignore[import-untyped]
 
 from tuebingen_plugin.alma_tools import ALMA_TOOL_NAMES, register_alma_tools
 from tuebingen_plugin.auth import Auth0TokenVerifier
@@ -22,6 +23,7 @@ from tuebingen_plugin.connection_intents import ConnectionIntentRegistry
 from tuebingen_plugin.connection_routes import ClientFactory, connection_routes
 from tuebingen_plugin.protected_tools import ProtectedToolAuthMiddleware
 from tuebingen_plugin.public_tools import PublicClientFactory, register_public_tools
+from tuebingen_plugin.session_store import EncryptedSQLiteSessionStore
 from tuebingen_plugin.sessions import AlmaSessionRegistry
 
 
@@ -33,7 +35,22 @@ def create_app(
     token_verifier: TokenVerifier | None = None,
 ) -> ASGIApp:
     config = settings or Settings()  # type: ignore[call-arg]
-    sessions = AlmaSessionRegistry(config.alma_session_ttl_seconds)
+    client_factory = alma_client_factory or cast(ClientFactory, AlmaClient)
+    if config.alma_session_database_path is not None:
+        encryption_key = config.session_encryption_key
+        if encryption_key is None:  # guarded by Settings validation
+            raise RuntimeError("session encryption key is missing")
+        store = EncryptedSQLiteSessionStore(
+            config.alma_session_database_path,
+            encryption_key=encryption_key,
+        )
+        sessions = AlmaSessionRegistry(
+            config.alma_session_ttl_seconds,
+            store=store,
+            client_factory=client_factory,
+        )
+    else:
+        sessions = AlmaSessionRegistry(config.alma_session_ttl_seconds)
     intents = ConnectionIntentRegistry(config.connection_intent_ttl_seconds)
 
     server = MCPServer(
@@ -80,7 +97,7 @@ def create_app(
             config,
             intents=intents,
             sessions=sessions,
-            client_factory=alma_client_factory,
+            client_factory=client_factory,
         )
     )
     app.router.routes = [*public_routes, *app.router.routes]
