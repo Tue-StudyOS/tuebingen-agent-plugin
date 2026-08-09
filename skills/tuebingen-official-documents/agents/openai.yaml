@@ -1,0 +1,13 @@
+interface:
+  display_name: "Tuebingen Official Documents"
+  short_description: "List and fetch selected Alma reports"
+  default_prompt: "Use $tuebingen-official-documents to list my available Alma reports."
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "tuebingen"
+      description: "Hosted read-only Tuebingen and Alma tools"
+      transport: "streamable_http"
+      url: "https://tuebingen-agent-plugin.fly.dev/mcp"
+policy:
+  allow_implicit_invocation: true

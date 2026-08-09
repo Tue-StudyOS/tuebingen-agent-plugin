@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).parents[1]
 
 
@@ -24,3 +26,28 @@ def test_remote_mcp_configuration_never_invokes_local_code() -> None:
     assert server["url"].startswith("https://")
     assert "command" not in server
     assert "env" not in server
+
+
+def test_bundled_skills_have_valid_metadata_and_remote_dependency() -> None:
+    skills = sorted((ROOT / "skills").glob("*/SKILL.md"))
+    assert len(skills) == 3
+
+    for skill in skills:
+        text = skill.read_text()
+        _, frontmatter, _ = text.split("---", 2)
+        metadata = yaml.safe_load(frontmatter)
+        assert metadata["name"] == skill.parent.name
+        assert metadata["description"]
+
+        agent = yaml.safe_load((skill.parent / "agents/openai.yaml").read_text())
+        dependency = agent["dependencies"]["tools"][0]
+        assert dependency["value"] == "tuebingen"
+        assert dependency["url"].startswith("https://")
+
+
+def test_production_source_has_no_local_credential_fallback() -> None:
+    source = "\n".join(path.read_text() for path in (ROOT / "src").rglob("*.py"))
+
+    assert ".env.local" not in source
+    assert "UniversityCredentials" not in source
+    assert "from_env(" not in source

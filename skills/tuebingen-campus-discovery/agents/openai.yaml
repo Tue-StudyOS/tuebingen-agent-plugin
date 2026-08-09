@@ -1,0 +1,13 @@
+interface:
+  display_name: "Tuebingen Campus Discovery"
+  short_description: "Search public campus and course information"
+  default_prompt: "Use $tuebingen-campus-discovery to find today's public lectures and events."
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "tuebingen"
+      description: "Hosted public Tuebingen information tools"
+      transport: "streamable_http"
+      url: "https://tuebingen-agent-plugin.fly.dev/mcp"
+policy:
+  allow_implicit_invocation: true

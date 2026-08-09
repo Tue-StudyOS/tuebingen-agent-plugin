@@ -1,6 +1,6 @@
 # Tuebingen Agent Plugin v0.1 design
 
-Status: approved in conversation; awaiting review of this written specification.
+Status: approved and implemented in v0.1.
 
 ## Product definition
 
