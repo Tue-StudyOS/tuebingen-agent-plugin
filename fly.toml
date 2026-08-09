@@ -1,0 +1,32 @@
+app = "tuebingen-agent-plugin"
+primary_region = "fra"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "8080"
+  PUBLIC_BASE_URL = "https://tuebingen-agent-plugin.fly.dev"
+  AUTH0_AUDIENCE = "https://tuebingen-agent-plugin.fly.dev/mcp"
+  ALLOWED_HOSTS = "tuebingen-agent-plugin.fly.dev"
+  ALLOWED_ORIGINS = "https://tuebingen-agent-plugin.fly.dev"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["app"]
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "15s"
+    method = "GET"
+    path = "/healthz"
+
+[[vm]]
+  memory = "512mb"
+  cpu_kind = "shared"
+  cpus = 1
