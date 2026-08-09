@@ -1,0 +1,225 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+import pytest
+from mcp.server import MCPServer
+from mcp.server.auth.provider import AccessToken
+
+from tuebingen_plugin.alma_tools import ALMA_TOOL_NAMES, register_alma_tools
+from tuebingen_plugin.config import Settings
+from tuebingen_plugin.connection_intents import ConnectionIntentRegistry
+from tuebingen_plugin.sessions import AlmaSessionRegistry
+
+
+@dataclass(frozen=True)
+class _Exam:
+    title: str
+    status: str
+    cp: str
+    grade: str
+
+
+@dataclass(frozen=True)
+class _Document:
+    label: str
+    trigger_name: str
+
+
+@dataclass(frozen=True)
+class _Downloaded:
+    source_url: str
+    final_url: str
+    filename: str
+    content_type: str
+    data: bytes
+
+
+class _Client:
+    def fetch_account_profile(self) -> dict[str, Any]:
+        return {"current_role": "student", "available_roles": ("student",)}
+
+    def fetch_timetable_for_term(self, term_label: str) -> dict[str, Any]:
+        return {
+            "term_label": term_label,
+            "term_id": "20262",
+            "export_url": "https://signed.example/calendar",
+            "raw_ics": "PRIVATE ICS",
+            "events": [{"summary": "Robotics"}],
+            "occurrences": [],
+            "available_terms": {term_label: "20262"},
+        }
+
+    def fetch_exam_overview(self) -> tuple[_Exam, ...]:
+        return (_Exam("Robotics", "BE", "6", "1,7"),)
+
+    def fetch_enrollment_page(self, *, term: str | None = None) -> dict[str, Any]:
+        return {"selected_term": term, "entries": [{"title": "Robotics"}]}
+
+    def list_studyservice_reports(self) -> tuple[_Document, ...]:
+        return (_Document("Transcript of records", "tor-1"),)
+
+    def list_enrollment_reports(self) -> tuple[_Document, ...]:
+        return (_Document("Enrolments", "enrol-1"),)
+
+    def download_document_by_id(self, doc_id: str) -> _Downloaded:
+        return _Downloaded(
+            source_url="https://signed.example/source",
+            final_url="https://signed.example/final",
+            filename=f"{doc_id}.pdf",
+            content_type="application/pdf",
+            data=b"%PDF-test",
+        )
+
+
+def _settings() -> Settings:
+    return Settings(
+        public_base_url="https://plugin.example",
+        auth0_issuer="https://auth.example/",
+        auth0_audience="https://plugin.example/mcp",
+    )
+
+
+def _token(scopes: list[str] | None = None) -> AccessToken:
+    return AccessToken(
+        token="test-bearer",  # noqa: S106 - synthetic token fixture
+        client_id="agent",
+        subject="auth0|student",
+        scopes=scopes or ["alma:read"],
+    )
+
+
+@pytest.fixture
+def components() -> tuple[MCPServer, AlmaSessionRegistry, ConnectionIntentRegistry]:
+    server = MCPServer("test")
+    sessions = AlmaSessionRegistry(ttl_seconds=3600)
+    intents = ConnectionIntentRegistry(ttl_seconds=600)
+    register_alma_tools(
+        server,
+        settings=_settings(),
+        sessions=sessions,
+        intents=intents,
+        token_provider=_token,
+    )
+    return server, sessions, intents
+
+
+@pytest.mark.asyncio
+async def test_alma_tools_advertise_oauth_and_read_only(
+    components: tuple[Any, ...],
+) -> None:
+    server = components[0]
+    tools = {tool.name: tool for tool in await server.list_tools()}
+
+    assert set(tools) == set(ALMA_TOOL_NAMES)
+    for tool in tools.values():
+        assert tool.meta == {
+            "securitySchemes": [{"type": "oauth2", "scopes": ["alma:read"]}]
+        }
+        assert tool.annotations is not None
+        assert tool.annotations.read_only_hint is True
+        assert tool.annotations.destructive_hint is False
+
+
+@pytest.mark.asyncio
+async def test_connection_status_prompts_for_browser_link(
+    components: tuple[Any, ...],
+) -> None:
+    server = components[0]
+
+    result = await server.call_tool("alma_connection_status", {})
+
+    assert result.is_error is False
+    assert result.structured_content is not None
+    assert result.structured_content["connected"] is False
+    assert result.structured_content["connection_url"].startswith(
+        "https://plugin.example/connect/alma?state="
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("name", "arguments", "assertion"),
+    [
+        ("alma_profile", {}, lambda data: data["current_role"] == "student"),
+        (
+            "alma_timetable",
+            {"term_label": "Summer 2026"},
+            lambda data: "raw_ics" not in data,
+        ),
+        ("alma_exams", {}, lambda data: data[0]["grade"] == "1,7"),
+        (
+            "alma_enrolments",
+            {"term": "Summer 2026"},
+            lambda data: data["selected_term"] == "Summer 2026",
+        ),
+        ("alma_list_documents", {}, lambda data: len(data) == 2),
+        ("alma_academic_progress", {}, lambda data: data["earned_credits"] == 6),
+    ],
+)
+async def test_connected_alma_read_tools(
+    components: tuple[Any, ...],
+    name: str,
+    arguments: dict[str, Any],
+    assertion: Any,
+) -> None:
+    server, sessions, _ = components
+    sessions.put("auth0|student", _Client())
+
+    result = await server.call_tool(name, arguments)
+
+    assert result.is_error is False
+    assert result.structured_content is not None
+    assert result.structured_content["source_service"] == "alma"
+    assert assertion(result.structured_content["data"])
+
+
+@pytest.mark.asyncio
+async def test_document_fetch_returns_blob_without_signed_urls(
+    components: tuple[Any, ...],
+) -> None:
+    server, sessions, _ = components
+    sessions.put("auth0|student", _Client())
+
+    result = await server.call_tool("alma_get_document", {"document_id": "tor-1"})
+
+    assert result.is_error is False
+    assert result.structured_content is not None
+    assert result.structured_content["filename"] == "tor-1.pdf"
+    assert "source_url" not in result.structured_content
+    assert "final_url" not in result.structured_content
+    resource = result.content[-1]
+    assert resource.type == "resource"
+    assert resource.resource.mime_type == "application/pdf"
+
+
+@pytest.mark.asyncio
+async def test_private_tool_returns_typed_connection_error(
+    components: tuple[Any, ...],
+) -> None:
+    server = components[0]
+
+    result = await server.call_tool("alma_profile", {})
+
+    assert result.is_error is True
+    assert result.structured_content is not None
+    assert result.structured_content["error"]["code"] == "connection_required"
+
+
+@pytest.mark.asyncio
+async def test_private_tool_rejects_missing_scope() -> None:
+    server = MCPServer("test")
+    register_alma_tools(
+        server,
+        settings=_settings(),
+        sessions=AlmaSessionRegistry(ttl_seconds=3600),
+        intents=ConnectionIntentRegistry(ttl_seconds=600),
+        token_provider=lambda: _token(["openid"]),
+    )
+
+    result = await server.call_tool("alma_profile", {})
+
+    assert result.is_error is True
+    assert result.structured_content is not None
+    assert result.structured_content["error"]["code"] == "not_authorized"
