@@ -1,0 +1,31 @@
+{
+  "name": "tuebingen-agent-plugin",
+  "version": "0.1.0",
+  "description": "Read-only public campus and opt-in Alma workflows for the University of Tuebingen.",
+  "author": {
+    "name": "Tue-StudyOS",
+    "url": "https://github.com/Tue-StudyOS"
+  },
+  "homepage": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin",
+  "repository": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin",
+  "license": "Apache-2.0",
+  "keywords": ["tuebingen", "university", "alma", "mcp", "education"],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "University of Tuebingen",
+    "shortDescription": "Public campus and linked Alma information",
+    "longDescription": "Use public University of Tuebingen services anonymously, or explicitly link Alma for read-only personal academic information.",
+    "developerName": "Tue-StudyOS",
+    "category": "Education",
+    "capabilities": ["Read-only", "Public data", "Optional account linking"],
+    "websiteURL": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin",
+    "privacyPolicyURL": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin/blob/main/PRIVACY.md",
+    "defaultPrompt": [
+      "What lectures are happening in Tuebingen today?",
+      "Show my current Alma timetable.",
+      "How many explicitly passed credits are recorded in Alma?"
+    ],
+    "brandColor": "#A51E37"
+  }
+}
