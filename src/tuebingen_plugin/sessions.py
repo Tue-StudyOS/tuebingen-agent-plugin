@@ -48,13 +48,15 @@ class AlmaSessionRegistry:
         raise PluginError("session_expired", "The Alma session expired; link Alma again.")
 
     def status(self, subject: str) -> dict[str, object]:
-        try:
-            self.get(subject)
-        except PluginError:
-            return {"connected": False}
         with self._lock:
-            entry = self._entries[subject]
-            return {"connected": True, "expires_at": entry.expires_at}
+            entry = self._entries.get(subject)
+            if entry is None:
+                return {"connected": False}
+            if entry.expires_at > self._clock():
+                return {"connected": True, "expires_at": entry.expires_at}
+            self._entries.pop(subject, None)
+        _close_client(entry.client)
+        return {"connected": False}
 
     def disconnect(self, subject: str) -> bool:
         with self._lock:

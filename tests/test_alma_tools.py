@@ -114,6 +114,7 @@ async def test_alma_tools_advertise_oauth_and_read_only(
 
     assert set(tools) == set(ALMA_TOOL_NAMES)
     for tool in tools.values():
+        assert tool.description
         assert tool.meta == {
             "securitySchemes": [{"type": "oauth2", "scopes": ["alma:read"]}]
         }

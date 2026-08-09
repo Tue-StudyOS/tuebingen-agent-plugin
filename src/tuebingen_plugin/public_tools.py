@@ -83,6 +83,7 @@ def register_public_tools(
         structured_output=True,
     )
     async def search_modules(query: str, max_results: Limit = 20) -> dict[str, Any]:
+        """Search public module records by title or keyword; no account is required."""
         data = await _call(
             factory,
             lambda client: client.alma.search_modules(query, max_results=max_results),
@@ -98,6 +99,7 @@ def register_public_tools(
     async def current_lectures(
         date: str | None = None, limit: Limit = 20
     ) -> dict[str, Any]:
+        """List publicly scheduled lectures for a date; no account is required."""
         data = await _call(
             factory, lambda client: client.alma.current_lectures(date=date, limit=limit)
         )
@@ -107,6 +109,7 @@ def register_public_tools(
         name="public_events", annotations=_READ_ONLY, meta=_NOAUTH, structured_output=True
     )
     async def events(query: str = "", limit: Limit = 24) -> dict[str, Any]:
+        """Search public campus events by keyword; no account is required."""
         data = await _call(
             factory, lambda client: client.campus.events(query=query, limit=limit)
         )
@@ -116,6 +119,7 @@ def register_public_tools(
         name="public_canteens", annotations=_READ_ONLY, meta=_NOAUTH, structured_output=True
     )
     async def canteens(menu_date: str | None = None) -> dict[str, Any]:
+        """Read published Tuebingen canteen menus for a date."""
         data = await _call(
             factory, lambda client: client.campus.canteens(menu_date=menu_date)
         )
@@ -128,6 +132,7 @@ def register_public_tools(
         structured_output=True,
     )
     async def seat_availability() -> dict[str, Any]:
+        """Read currently published study-space seat availability."""
         data = await _call(factory, lambda client: client.campus.seat_availability())
         return response_envelope("campus_public", data)
 
@@ -140,6 +145,7 @@ def register_public_tools(
     async def timms_search(
         query: str, offset: int = 0, limit: Limit = 20
     ) -> dict[str, Any]:
+        """Search public TIMMS lecture recordings by keyword."""
         data = await _call(
             factory, lambda client: client.timms.search(query, offset=offset, limit=limit)
         )

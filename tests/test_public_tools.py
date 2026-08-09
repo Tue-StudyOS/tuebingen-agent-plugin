@@ -58,6 +58,7 @@ async def test_registers_only_declared_anonymous_read_only_tools(server: MCPServ
 
     assert set(tools) == set(PUBLIC_TOOL_NAMES)
     for tool in tools.values():
+        assert tool.description
         assert tool.meta == {"securitySchemes": [{"type": "noauth"}]}
         assert tool.annotations is not None
         assert tool.annotations.read_only_hint is True

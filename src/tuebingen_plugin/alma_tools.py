@@ -84,6 +84,7 @@ def register_alma_tools(
 
     @server.tool(name="alma_connection_status", annotations=_READ_ONLY, meta=_OAUTH)
     async def connection_status() -> CallToolResult:
+        """Check Alma linking and return a secure browser link when action is needed."""
         try:
             identity = require_identity(token_provider(), "alma:read")
             status = sessions.status(identity.subject)
@@ -99,12 +100,15 @@ def register_alma_tools(
 
     @server.tool(name="alma_profile", annotations=_READ_ONLY, meta=_OAUTH)
     async def profile() -> CallToolResult:
+        """Read the connected Alma account profile and raw role identifiers."""
         return await _data_result(
             lambda: client_call(lambda client: client.fetch_account_profile())
         )
 
     @server.tool(name="alma_timetable", annotations=_READ_ONLY, meta=_OAUTH)
     async def timetable(term_label: str) -> CallToolResult:
+        """Read the personal Alma timetable for an exact term label."""
+
         async def load() -> object:
             value = serialize(
                 await client_call(
@@ -120,6 +124,8 @@ def register_alma_tools(
 
     @server.tool(name="alma_academic_progress", annotations=_READ_ONLY, meta=_OAUTH)
     async def academic_progress() -> CallToolResult:
+        """Calculate credits backed only by explicit passed Alma exam records."""
+
         async def load() -> object:
             records = await client_call(lambda client: client.fetch_exam_overview())
             if not isinstance(records, (list, tuple)):
@@ -132,18 +138,22 @@ def register_alma_tools(
 
     @server.tool(name="alma_exams", annotations=_READ_ONLY, meta=_OAUTH)
     async def exams() -> CallToolResult:
+        """Read Alma exam rows, including published grade, credits, and status."""
         return await _data_result(
             lambda: client_call(lambda client: client.fetch_exam_overview())
         )
 
     @server.tool(name="alma_enrolments", annotations=_READ_ONLY, meta=_OAUTH)
     async def enrolments(term: str | None = None) -> CallToolResult:
+        """Read personal Alma course and exam enrolments, optionally for one term."""
         return await _data_result(
             lambda: client_call(lambda client: client.fetch_enrollment_page(term=term))
         )
 
     @server.tool(name="alma_list_documents", annotations=_READ_ONLY, meta=_OAUTH)
     async def list_documents() -> CallToolResult:
+        """List official Alma reports before the user selects one to fetch."""
+
         async def load() -> object:
             def collect(client: AlmaReadClient) -> list[dict[str, object]]:
                 return _document_list(client)
@@ -154,6 +164,7 @@ def register_alma_tools(
 
     @server.tool(name="alma_get_document", annotations=_READ_ONLY, meta=_OAUTH)
     async def get_document(document_id: DocumentId) -> CallToolResult:
+        """Fetch one explicitly selected Alma report as a PDF resource."""
         try:
             downloaded = await client_call(
                 lambda client: client.download_document_by_id(document_id)

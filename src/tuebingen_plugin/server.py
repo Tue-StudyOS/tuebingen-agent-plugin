@@ -15,11 +15,12 @@ from starlette.responses import JSONResponse
 from starlette.routing import BaseRoute, Route
 from starlette.types import ASGIApp
 
-from tuebingen_plugin.alma_tools import register_alma_tools
+from tuebingen_plugin.alma_tools import ALMA_TOOL_NAMES, register_alma_tools
 from tuebingen_plugin.auth import Auth0TokenVerifier
 from tuebingen_plugin.config import Settings
 from tuebingen_plugin.connection_intents import ConnectionIntentRegistry
 from tuebingen_plugin.connection_routes import ClientFactory, connection_routes
+from tuebingen_plugin.protected_tools import ProtectedToolAuthMiddleware
 from tuebingen_plugin.public_tools import PublicClientFactory, register_public_tools
 from tuebingen_plugin.sessions import AlmaSessionRegistry
 
@@ -86,7 +87,16 @@ def create_app(
 
     verifier = token_verifier or Auth0TokenVerifier(config)
     authenticated_context = AuthContextMiddleware(cast(ASGIApp, app))
-    return AuthenticationMiddleware(
+    protected_tools = ProtectedToolAuthMiddleware(
         authenticated_context,
+        protected_tools=frozenset(ALMA_TOOL_NAMES),
+        required_scope="alma:read",
+        resource_metadata_url=(
+            f"{str(config.public_base_url).rstrip('/')}"
+            "/.well-known/oauth-protected-resource/mcp"
+        ),
+    )
+    return AuthenticationMiddleware(
+        protected_tools,
         backend=BearerAuthBackend(verifier),
     )

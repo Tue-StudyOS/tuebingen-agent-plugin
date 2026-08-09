@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+from mcp.server.auth.provider import AccessToken
 from mcp.types import LATEST_PROTOCOL_VERSION
 from starlette.testclient import TestClient
 
@@ -120,3 +122,84 @@ def test_public_tool_call_needs_no_bearer_token() -> None:
     result = response.json()["result"]
     assert result["isError"] is False
     assert result["structuredContent"]["data"] == [{"title": "AI", "limit": 2}]
+
+
+class _TokenVerifier:
+    async def verify_token(self, token: str) -> AccessToken | None:
+        if token == "valid":  # noqa: S105 - synthetic token fixture
+            return AccessToken(
+                token=token,
+                client_id="agent",
+                subject="auth0|student",
+                scopes=["alma:read"],
+            )
+        if token == "missing-scope":  # noqa: S105 - synthetic token fixture
+            return AccessToken(
+                token=token,
+                client_id="agent",
+                subject="auth0|student",
+                scopes=["openid"],
+            )
+        return None
+
+
+@pytest.mark.parametrize(
+    ("authorization", "expected_status"),
+    [(None, 401), ("Bearer invalid", 401), ("Bearer missing-scope", 403)],
+)
+def test_private_tool_is_blocked_at_http_boundary(
+    authorization: str | None,
+    expected_status: int,
+) -> None:
+    app = create_app(
+        _settings(),
+        public_client_factory=_PublicClient,
+        token_verifier=_TokenVerifier(),
+    )
+    headers = {"Accept": "application/json, text/event-stream"}
+    if authorization is not None:
+        headers["Authorization"] = authorization
+
+    with TestClient(app, base_url="https://plugin.example") as client:
+        response = client.post(
+            "/mcp",
+            headers=headers,
+            json={
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": {"name": "alma_profile", "arguments": {}},
+            },
+        )
+
+    assert response.status_code == expected_status
+    assert "resource_metadata=" in response.headers["www-authenticate"]
+    assert 'scope="alma:read"' in response.headers["www-authenticate"]
+
+
+def test_valid_oauth_reaches_private_tool_and_requests_alma_link() -> None:
+    app = create_app(
+        _settings(),
+        public_client_factory=_PublicClient,
+        token_verifier=_TokenVerifier(),
+    )
+
+    with TestClient(app, base_url="https://plugin.example") as client:
+        response = client.post(
+            "/mcp",
+            headers={
+                "Accept": "application/json, text/event-stream",
+                "Authorization": "Bearer valid",
+            },
+            json={
+                "jsonrpc": "2.0",
+                "id": 5,
+                "method": "tools/call",
+                "params": {"name": "alma_profile", "arguments": {}},
+            },
+        )
+
+    assert response.status_code == 200
+    result = response.json()["result"]
+    assert result["isError"] is True
+    assert result["structuredContent"]["error"]["code"] == "connection_required"
