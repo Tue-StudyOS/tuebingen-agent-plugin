@@ -24,7 +24,7 @@ Select the narrowest public tool:
   `public_room_end_intervals`, `public_room_availability_periods`, or
   `public_room_calendar` for the matching date-range question.
 - `public_directory_search` for public people and office records.
-- `public_talks` to search research talks, then `public_talk` for one result.
+- For research talks, start with `public_talks`, then use `public_talk` for one result.
 - `public_timms_search` for recording discovery, `public_timms_recording` for one
   result, `public_timms_streams` for playback variants, `public_timms_suggest` for
   query completion, and `public_timms_browse` for the collection tree.

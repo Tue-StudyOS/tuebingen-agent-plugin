@@ -10,3 +10,9 @@ Tools that accept upstream paths or URLs enforce a fixed HTTPS University origin
 cross-origin redirects. New wrapper methods must not be exposed until their outbound target
 and output models have been checked for SSRF, hidden form fields, cookies, CSRF/session keys,
 signed URLs, or mutation payloads.
+
+Alma, ILIAS, Moodle, Mail, and PPI use separate OAuth scopes and independently revocable
+upstream sessions. Mail clients are memory-only and must never be serialized. Persisted PPI
+cookies are revalidated before use. PPI downloads accept only non-empty ZIP responses and are
+capped at 20 MiB. This release exposes no room booking, registration, submission, outbound
+message, Mail mutation, PPI signup, borrowing, or token-request action.

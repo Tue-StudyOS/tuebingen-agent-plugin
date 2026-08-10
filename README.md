@@ -1,8 +1,8 @@
 # Tuebingen Agent Plugin
 
-An independent, open-source Agent Plugin for anonymous campus discovery and opt-in,
-read-only University of Tuebingen Alma, ILIAS, and Moodle workflows in compatible
-ChatGPT, Codex, and MCP clients.
+An independent, open-source Agent Plugin for anonymous campus and course discovery plus
+opt-in, read-only University of Tuebingen Alma, ILIAS, Moodle, Mail, and PPI workflows
+in compatible ChatGPT, Codex, and MCP clients.
 
 > [!IMPORTANT]
 > This community project is not an official service of the University of Tuebingen. University and service names identify interoperable systems; they do not imply endorsement.
@@ -13,19 +13,24 @@ The current implementation is a hosted-ready, single-container MCP and OAuth ser
 
 The implementation provides:
 
-- thirty-four anonymous public reads covering modules, lectures, events, talks,
+- thirty-five anonymous public reads covering modules, lectures, events, talks,
   canteens, buildings, rooms, occupancy, sports, directory entries, TIMMS, and
-  Praxisportal projects;
+  Praxisportal projects, including source-labelled course discovery;
 - ten OAuth-scoped Alma tools for connection status, profile, timetable, progress,
   exams, enrolments, planning, catalogue access, report listing, and explicit PDFs;
 - all eight read methods exposed by the pinned ILIAS client and all eight exposed by
   the pinned Moodle client, each under an independent service scope;
+- three independently scoped Mail reads for folders, message summaries, and selected
+  plain-text messages, with an intentionally memory-only upstream session;
+- three independently scoped PPI reads for the protocol catalogue, existing borrowed
+  entitlements, and explicitly selected ZIP archives;
 - a project-owned OAuth 2.1 authorization-code service with PKCE, dynamic client registration, refresh-token rotation, and revocation;
 - adaptive inline MCP Apps components on every tool, with evidence tables, status
   badges, recursive records, event timelines, occupancy gauges, source timestamps,
-  canteen menus, buildings, study rooms, and availability;
+  canteen menus, buildings, study rooms, course sources, research-talk cards, Mail,
+  PPI, and availability;
 - isolated eight-hour upstream cookie sessions with optional encrypted SQLite persistence
-  and no password persistence;
+  and no password persistence; Mail sessions are never persisted;
 - a Streamable HTTP MCP endpoint, plugin manifest, workflow skills, container, Fly.io configuration, and CI.
 
 Read the [design specification](docs/superpowers/specs/2026-08-09-tuebingen-agent-plugin-design.md) for the trust and product boundaries.
@@ -35,11 +40,19 @@ Read the [design specification](docs/superpowers/specs/2026-08-09-tuebingen-agen
 The agent never receives university credentials. During OAuth authorization, the host opens the
 plugin's small service login page in its in-app browser. That page sends credentials over TLS
 directly to the same hosted service; values never become MCP tool arguments or model-visible
-output. The service authenticates only the requested Alma, ILIAS, or Moodle connector,
-discards the submitted password, retains only the resulting cookie jar, and redirects to
-the agent's registered callback. Each service has a separate OAuth scope and session record.
+output. The service authenticates only the requested connector and discards the submitted
+password. Alma, ILIAS, Moodle, and Mail use University credentials; PPI uses the same ZDV
+username with its separate PPI password. Each service has a separate OAuth scope and session
+record.
 
-With persistence configured, cookie jars and OAuth metadata are encrypted with AES-GCM before SQLite storage. Opaque authorization codes and tokens are indexed only by keyed hashes and are never stored in raw form. Restart and deployment restore still-valid authorization and service sessions; disconnect, upstream expiry, the eight-hour limit, corruption, or key rotation fails closed. Without both persistence variables, the deliberately lean in-memory behavior remains. There is no local `.env` discovery, credential fallback, password storage, user-profile database, or shared private-data cache.
+With persistence configured, Alma, ILIAS, Moodle, and PPI cookie jars plus OAuth metadata
+are encrypted with AES-GCM before SQLite storage. Mail remains memory-only even then. Opaque
+authorization codes and tokens are indexed only by keyed hashes and are never stored in raw
+form. Restart and deployment restore still-valid persisted sessions; disconnect, upstream
+expiry, the eight-hour limit, corruption, or key rotation fails closed. Without both
+persistence variables, the deliberately lean in-memory behavior remains. There is no local
+`.env` discovery, credential fallback, password storage, user-profile database, shared
+private-data cache, or shared private course index.
 
 ## Tool surface
 
@@ -47,14 +60,19 @@ With persistence configured, cookie jars and OAuth metadata are encrypted with A
 - Campus: events, canteens, buildings, seats, gym/KUF occupancy and fitness offers.
 - Rooms: resource discovery, scheduling rules, start/end intervals, date availability,
   periods and calendars. These remain read-only and never create a booking.
-- Discovery: public directory, research talks, TIMMS search/tree/streams, and
-  Praxisportal filters, projects and subscription-type metadata.
+- Discovery: source-labelled public and connected course search, the public directory,
+  research talks, TIMMS search/tree/streams, and Praxisportal filters, projects and
+  subscription-type metadata.
 - `alma:read`: connection, profile, timetable, evidence-backed progress, exams,
   enrolments, course catalogue, study planner and explicitly selected reports.
 - `ilias:read`: root navigation, memberships, tasks, deadlines, selected content,
   forums, exercises and course assignments.
 - `moodle:read`: dashboard, calendar, courses, safe course detail, grades,
   notifications, categories and messages.
+- `mail:read`: folders, bounded message summaries, and explicitly selected plain-text
+  messages. HTML, tracking content, attachment bytes, and message mutations are excluded.
+- `ppi:read`: protocol catalogue, existing borrowed entitlements, and explicitly selected
+  ZIP archives. Signup, borrowing, and token requests are excluded.
 
 The plugin is intentionally a thin but security-enforcing adapter. It preserves safe
 structured wrapper records with source and retrieval time, while validating outbound targets
@@ -86,7 +104,7 @@ The production endpoints are:
 - `GET /.well-known/oauth-protected-resource/mcp` — OAuth resource metadata
 - `GET /.well-known/oauth-authorization-server` — authorization-server metadata
 - `GET|POST /authorize`, `POST /token`, `POST /register`, `POST /revoke` — OAuth endpoints
-- `GET|POST /oauth/university` — scope-selected university-service login
+- `GET|POST /oauth/university` — scope-selected University or PPI service login
 - `GET|POST /oauth/alma` — compatibility alias for existing clients
 - `GET|POST /connect/alma` — one-time Alma connection flow
 - `GET|POST /disconnect/alma` — one-time disconnect flow
@@ -110,7 +128,10 @@ fly secrets set \
 fly deploy
 ```
 
-Mount the volume at `/data` before using the persistent example. Compatible clients register through the built-in dynamic registration endpoint and request the `alma:read` scope; no external identity tenant, API audience, or user-profile service is required. Store `FLY_API_TOKEN` as a GitHub Actions secret to use the manual deployment workflow.
+Mount the volume at `/data` before using the persistent example. Compatible clients register
+through the built-in dynamic registration endpoint and request only the service scopes they
+need; no external identity tenant, API audience, or user-profile service is required. Store
+`FLY_API_TOKEN` as a GitHub Actions secret to use the manual deployment workflow.
 
 ## Verification
 
@@ -128,19 +149,19 @@ python /path/to/plugin-creator/scripts/validate_plugin.py .
 ```
 
 The automated suite uses synthetic clients at the upstream boundary. A release still requires
-a dedicated test account to manually validate live Alma, ILIAS, Moodle, expiry, reconnect,
-report and disconnect behavior.
+dedicated test accounts to manually validate live Alma, ILIAS, Moodle, Mail, PPI, expiry,
+reconnect, report, archive, and disconnect behavior.
 
 ## Scope and roadmap
 
-The current release is read-only. Its in-chat UI renders public campus logistics and the
-existing Alma, ILIAS, and Moodle structured data surfaces. Public room availability is not a
-booking. A future booking flow must use a short-lived opaque intent and a widget-only commit
-action after explicit human confirmation; it will not be added until the upstream submission
-contract is verified. The plugin does not yet include university mail, professor roster or
-grading tools, registrations, submissions, or outbound messages. Those higher-risk surfaces
-require separate scopes and confirmation policies rather than extending the current read
-scopes. See the design specification for the original boundaries and
+The current release is read-only. Its in-chat UI renders public campus logistics, course
+discovery, research talks, and the linked Alma, ILIAS, Moodle, Mail, and PPI data surfaces.
+Public room availability is not a booking. A future booking flow must use a short-lived opaque
+intent and a widget-only commit action after explicit human confirmation; it will not be added
+until the upstream submission contract is verified. The plugin does not include professor
+roster or grading tools, registrations, submissions, outbound messages, Mail mutations, or
+PPI signup, borrowing, and token requests. Those higher-risk surfaces require separate scopes
+and confirmation policies rather than extending the current read scopes. See the design specification for the original boundaries and
 [secure state notes](docs/session-storage.md) for the backend.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [PRIVACY.md](PRIVACY.md) before contributing or operating the service.

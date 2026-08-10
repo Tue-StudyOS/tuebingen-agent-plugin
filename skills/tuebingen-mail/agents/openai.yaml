@@ -1,0 +1,13 @@
+interface:
+  display_name: "Tuebingen Mail"
+  short_description: "Read opt-in University mail safely"
+  default_prompt: "Use $tuebingen-mail to show unread University messages, then open only the message I select."
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "tuebingen"
+      description: "Hosted read-only University Mail tools"
+      transport: "streamable_http"
+      url: "https://tuebingen-agent-plugin.fly.dev/mcp"
+policy:
+  allow_implicit_invocation: false

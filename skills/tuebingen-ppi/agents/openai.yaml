@@ -1,0 +1,13 @@
+interface:
+  display_name: "Tuebingen PPI Protocols"
+  short_description: "Read existing PPI exam-protocol access"
+  default_prompt: "Use $tuebingen-ppi to show my already borrowed exam protocols and let me select one to download."
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "tuebingen"
+      description: "Hosted read-only PPI protocol tools"
+      transport: "streamable_http"
+      url: "https://tuebingen-agent-plugin.fly.dev/mcp"
+policy:
+  allow_implicit_invocation: false

@@ -1,13 +1,17 @@
 from __future__ import annotations
 
 import json
+import tomllib
 from pathlib import Path
 
 import yaml
 
 from tuebingen_plugin.alma_constants import ALMA_TOOL_NAMES
+from tuebingen_plugin.discovery_tools import DISCOVERY_TOOL_NAMES
 from tuebingen_plugin.ilias_tools import ILIAS_TOOL_NAMES
+from tuebingen_plugin.mail_tools import MAIL_TOOL_NAMES
 from tuebingen_plugin.moodle_tools import MOODLE_TOOL_NAMES
+from tuebingen_plugin.ppi_tools import PPI_TOOL_NAMES
 from tuebingen_plugin.public_tools import PUBLIC_TOOL_NAMES
 
 ROOT = Path(__file__).parents[1]
@@ -17,7 +21,7 @@ def test_plugin_manifest_points_to_real_components() -> None:
     manifest = json.loads((ROOT / ".codex-plugin/plugin.json").read_text())
 
     assert manifest["name"] == "tuebingen-agent-plugin"
-    assert manifest["version"] == "0.6.0"
+    assert manifest["version"] == "0.7.0"
     assert manifest["license"] == "Apache-2.0"
     assert (ROOT / manifest["skills"]).is_dir()
     assert (ROOT / manifest["mcpServers"]).is_file()
@@ -36,7 +40,7 @@ def test_remote_mcp_configuration_never_invokes_local_code() -> None:
 
 def test_bundled_skills_have_valid_metadata_and_remote_dependency() -> None:
     skills = sorted((ROOT / "skills").glob("*/SKILL.md"))
-    assert len(skills) == 4
+    assert len(skills) == 7
 
     for skill in skills:
         text = skill.read_text()
@@ -62,8 +66,9 @@ def test_production_source_has_no_local_credential_fallback() -> None:
 def test_campus_skill_routes_all_campus_logistics_tools() -> None:
     skill = (ROOT / "skills/tuebingen-campus-discovery/SKILL.md").read_text()
 
-    for tool_name in PUBLIC_TOOL_NAMES:
+    for tool_name in set(PUBLIC_TOOL_NAMES) - {"public_course_discovery"}:
         assert f"`{tool_name}`" in skill
+    assert "For research talks, start with `public_talks`" in skill
 
 
 def test_private_skills_route_every_authenticated_read_tool() -> None:
@@ -75,3 +80,49 @@ def test_private_skills_route_every_authenticated_read_tool() -> None:
         assert f"`{tool_name}`" in academic or f"`{tool_name}`" in documents
     for tool_name in (*ILIAS_TOOL_NAMES, *MOODLE_TOOL_NAMES):
         assert f"`{tool_name}`" in learning
+
+
+def test_new_connector_skills_route_each_tool_exactly_once() -> None:
+    skill_texts = {
+        path.parent.name: path.read_text() for path in (ROOT / "skills").glob("*/SKILL.md")
+    }
+
+    expected = {
+        "tuebingen-course-discovery": DISCOVERY_TOOL_NAMES,
+        "tuebingen-mail": MAIL_TOOL_NAMES,
+        "tuebingen-ppi": PPI_TOOL_NAMES,
+    }
+    for skill_name, tool_names in expected.items():
+        for tool_name in tool_names:
+            marker = f"`{tool_name}`"
+            assert marker in skill_texts[skill_name]
+            assert sum(text.count(marker) for text in skill_texts.values()) == 1
+
+
+def test_release_versions_and_wrapper_pin_are_in_sync() -> None:
+    manifest = json.loads((ROOT / ".codex-plugin/plugin.json").read_text())
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+
+    assert manifest["version"] == project["version"] == "0.7.0"
+    assert "tue-api-wrapper==0.4.0" in project["dependencies"]
+
+
+def test_skills_and_tool_constants_do_not_expose_write_methods() -> None:
+    skills = "\n".join(path.read_text() for path in (ROOT / "skills").glob("*/SKILL.md"))
+    tool_names = {
+        *ALMA_TOOL_NAMES,
+        *ILIAS_TOOL_NAMES,
+        *MOODLE_TOOL_NAMES,
+        *MAIL_TOOL_NAMES,
+        *PPI_TOOL_NAMES,
+        *PUBLIC_TOOL_NAMES,
+    }
+
+    for name in (
+        "mail_move_message",
+        "ppi_signup",
+        "ppi_borrow_lecture",
+        "ppi_request_tokens",
+    ):
+        assert name not in tool_names
+        assert f"`{name}`" not in skills

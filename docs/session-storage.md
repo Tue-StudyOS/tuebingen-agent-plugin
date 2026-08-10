@@ -1,7 +1,8 @@
 # Encrypted service and OAuth state
 
 The service can preserve OAuth authorization state and independently linked Alma, ILIAS,
-and Moodle sessions across process restarts without retaining a university password.
+Moodle, and PPI sessions across process restarts without retaining a password. University
+Mail is deliberately memory-only and must be reconnected after a process restart.
 Persistence is enabled only when both operator variables are present:
 
 - `SERVICE_STATE_DATABASE_PATH`: a file on a writable persistent volume;
@@ -16,9 +17,10 @@ python -c 'import base64,secrets; print(base64.urlsafe_b64encode(secrets.token_b
 ## Stored data
 
 After successful service authentication, the service serializes only the selected connector's
-`requests` cookie jar. Alma retains the legacy storage key for compatibility; ILIAS and Moodle
-use separate keyed namespaces. The service does not serialize the submitted username, password,
-raw OAuth code or token, private tool result, portal HTML, or downloaded document.
+`requests` cookie jar. Alma retains the legacy storage key for compatibility; ILIAS, Moodle,
+and PPI use separate keyed namespaces. PPI cookies are revalidated before restored access is
+accepted. The service never serializes the Mail client or its cookies, submitted username,
+password, raw OAuth code or token, private tool result, portal HTML, or downloaded document.
 
 The OAuth subject and every opaque code or token are converted into HMAC-SHA256 lookup identifiers. Cookie and OAuth metadata payloads are protected with AES-GCM using separately derived keys and associated data. SQLite therefore contains keyed identifiers, authenticated ciphertext, and expiry timestamps. Tampered records fail closed.
 

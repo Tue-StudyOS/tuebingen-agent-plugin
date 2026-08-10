@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.0 - 2026-08-10
+
+- Adds source-scoped course discovery across the public catalogue and separately connected
+  Alma, ILIAS, and Moodle services without a shared private index.
+- Adds dedicated inline cards for public Tuebingen research talks and source-labelled course
+  results.
+- Adds independent, read-only University Mail connection and tools while keeping its session
+  memory-only even when encrypted persistence is enabled.
+- Adds independent PPI sign-in, catalogue and entitlement reads, and explicit bounded ZIP
+  retrieval while excluding signup, borrowing, and token requests.
+- Separates University and PPI credential groups, requires matching normalized ZDV identities
+  for mixed authorization, and revokes each service scope independently.
+- Pins the published `tue-api-wrapper` 0.4.0 contracts and adds workflow skills for course
+  discovery, Mail, and PPI.
+
 ## 0.6.0 - 2026-08-10
 
 - Restricts public building, Alma module-detail, and authenticated ILIAS fetch targets;
