@@ -137,6 +137,9 @@ class AlmaSessionRegistry:
                 return None
             client = self._client_factory()
             _restore_cookies(client, stored.payload)
+            restore = getattr(client, "restore_authenticated_session", None)
+            if callable(restore):
+                restore()
             return _Entry(client=client, expires_at=stored.expires_at)
         except (SessionStoreError, TypeError, ValueError) as error:
             raise PluginError(
@@ -160,6 +163,10 @@ class AlmaSessionRegistry:
 
 
 def _close_client(client: object) -> None:
+    close = getattr(client, "close", None)
+    if callable(close):
+        close()
+        return
     session = getattr(client, "session", None)
     close = getattr(session, "close", None)
     if callable(close):

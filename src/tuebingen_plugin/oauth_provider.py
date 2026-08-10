@@ -20,7 +20,13 @@ from pydantic import AnyUrl, BaseModel
 from tuebingen_plugin.oauth_store import OAuthStore
 
 DEFAULT_SCOPE = "alma:read"
-SUPPORTED_SCOPES = (DEFAULT_SCOPE, "ilias:read", "moodle:read")
+SUPPORTED_SCOPES = (
+    DEFAULT_SCOPE,
+    "ilias:read",
+    "moodle:read",
+    "mail:read",
+    "ppi:read",
+)
 RevocationHandler = Callable[[str, list[str]], None]
 
 

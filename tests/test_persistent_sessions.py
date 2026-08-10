@@ -23,6 +23,15 @@ class _IliasClient:
         self.session = Session()
 
 
+class _RestorableClient(_AlmaClient):
+    def __init__(self) -> None:
+        super().__init__()
+        self.restored = False
+
+    def restore_authenticated_session(self) -> None:
+        self.restored = True
+
+
 def _store(path: Path) -> EncryptedSQLiteSessionStore:
     return EncryptedSQLiteSessionStore(path, encryption_key=_KEY)
 
@@ -61,6 +70,30 @@ def test_encrypted_session_survives_registry_restart(tmp_path: Path) -> None:
     database_bytes = database.read_bytes()
     assert b"private-cookie-value" not in database_bytes
     assert b"auth0|student" not in database_bytes
+
+
+def test_restored_session_invokes_client_authentication_hook(tmp_path: Path) -> None:
+    database = tmp_path / "sessions.sqlite3"
+    client = _RestorableClient()
+    client.session.cookies.set("PPI", "session-cookie")
+    AlmaSessionRegistry(
+        60,
+        store=_store(database),
+        client_factory=_RestorableClient,
+        service_name="PPI",
+        storage_prefix="ppi",
+    ).put("student", client)
+
+    restored = AlmaSessionRegistry(
+        60,
+        store=_store(database),
+        client_factory=_RestorableClient,
+        service_name="PPI",
+        storage_prefix="ppi",
+    ).get("student")
+
+    assert isinstance(restored, _RestorableClient)
+    assert restored.restored is True
 
 
 def test_disconnect_removes_persisted_session(tmp_path: Path) -> None:

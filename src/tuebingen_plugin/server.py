@@ -41,6 +41,7 @@ from tuebingen_plugin.service_login import (
     Authenticator,
     OAuthServiceConnector,
     authenticate_login,
+    disconnect_scoped_sessions,
 )
 from tuebingen_plugin.session_safety import with_same_origin_redirects
 from tuebingen_plugin.session_store import EncryptedSQLiteSessionStore
@@ -106,15 +107,15 @@ def create_app(
     )
 
     def revoke_service_sessions(subject: str, scopes: list[str]) -> None:
-        by_scope = {
-            "alma:read": sessions,
-            "ilias:read": ilias_sessions,
-            "moodle:read": moodle_sessions,
-        }
-        for scope in scopes:
-            registry = by_scope.get(scope)
-            if registry is not None:
-                registry.disconnect(subject)
+        disconnect_scoped_sessions(
+            subject,
+            scopes,
+            {
+                "alma:read": sessions,
+                "ilias:read": ilias_sessions,
+                "moodle:read": moodle_sessions,
+            },
+        )
 
     provider = SelfHostedOAuthProvider(
         issuer_url=config.issuer,
@@ -193,6 +194,7 @@ def create_app(
                 OAuthServiceConnector(
                     scope="alma:read",
                     label="Alma",
+                    credential_group="university",
                     sessions=sessions,
                     client_factory=alma_factory,
                     authenticate=cast(Authenticator, authenticate_alma),
@@ -200,6 +202,7 @@ def create_app(
                 OAuthServiceConnector(
                     scope="ilias:read",
                     label="ILIAS",
+                    credential_group="university",
                     sessions=ilias_sessions,
                     client_factory=ilias_factory,
                     authenticate=authenticate_login,
@@ -207,6 +210,7 @@ def create_app(
                 OAuthServiceConnector(
                     scope="moodle:read",
                     label="Moodle",
+                    credential_group="university",
                     sessions=moodle_sessions,
                     client_factory=moodle_factory,
                     authenticate=authenticate_login,

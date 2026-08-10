@@ -19,6 +19,14 @@ class _AlmaClient:
         self.session = _HttpSession()
 
 
+class _ClosableClient:
+    def __init__(self) -> None:
+        self.closed = False
+
+    def close(self) -> None:
+        self.closed = True
+
+
 def test_registry_replaces_and_closes_previous_session() -> None:
     now = 1000.0
     registry = AlmaSessionRegistry(ttl_seconds=60, clock=lambda: now)
@@ -59,3 +67,13 @@ def test_new_registry_has_no_persisted_sessions() -> None:
     restarted = AlmaSessionRegistry(ttl_seconds=60)
 
     assert restarted.status("subject") == {"connected": False}
+
+
+def test_registry_prefers_client_close_for_non_http_services() -> None:
+    registry = AlmaSessionRegistry(ttl_seconds=60)
+    client = _ClosableClient()
+    registry.put("subject", client)
+
+    registry.disconnect("subject")
+
+    assert client.closed is True
