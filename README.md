@@ -13,16 +13,16 @@ The current implementation is a hosted-ready, single-container MCP and OAuth ser
 
 The implementation provides:
 
-- eight anonymous public tools for modules, lectures, events, canteens, study-space
-  occupancy, and TIMMS recording search, detail, and browsing;
+- fourteen anonymous public tools for modules, lectures, events, canteens, buildings,
+  study-room discovery and availability, occupancy, and TIMMS recordings;
 - eight OAuth-scoped Alma tools for connection status, profile, timetable, progress, exams, enrolments, report listing, and explicit PDF retrieval;
 - four independently scoped ILIAS tools for memberships, tasks, assignment deadlines,
   and explicitly selected content;
 - six independently scoped Moodle tools for the dashboard, calendar, courses, grades,
   and notifications;
 - a project-owned OAuth 2.1 authorization-code service with PKCE, dynamic client registration, refresh-token rotation, and revocation;
-- an adaptive inline MCP Apps component for Alma linking, progress, exams,
-  timetables, enrolments, profiles, and official documents;
+- adaptive inline MCP Apps components for Alma linking and academic records, plus
+  canteen menus, buildings, study rooms, and availability;
 - isolated eight-hour upstream cookie sessions with optional encrypted SQLite persistence
   and no password persistence;
 - a Streamable HTTP MCP endpoint, plugin manifest, workflow skills, container, Fly.io configuration, and CI.
@@ -48,10 +48,16 @@ With persistence configured, cookie jars and OAuth metadata are encrypted with A
 | `public_current_lectures` | `alma_profile` | `ilias_tasks` | `moodle_calendar` |
 | `public_events` | `alma_timetable` | `ilias_assignment_deadlines` | `moodle_courses` |
 | `public_canteens` | `alma_academic_progress` | `ilias_content` | `moodle_course` |
-| `public_seat_availability` | `alma_exams` |  | `moodle_grades` |
-| `public_timms_search` | `alma_enrolments` |  | `moodle_notifications` |
-| `public_timms_recording` | `alma_list_documents` |  |  |
-| `public_timms_browse` | `alma_get_document` |  |  |
+| `public_canteen` | `alma_exams` |  | `moodle_grades` |
+| `public_buildings` | `alma_enrolments` |  | `moodle_notifications` |
+| `public_building` | `alma_list_documents` |  |  |
+| `public_room_resources` | `alma_get_document` |  |  |
+| `public_room_resource` |  |  |  |
+| `public_room_availability` |  |  |  |
+| `public_seat_availability` |  |  |  |
+| `public_timms_search` |  |  |  |
+| `public_timms_recording` |  |  |  |
+| `public_timms_browse` |  |  |  |
 
 The plugin is intentionally a thin adapter. It returns the wrapper's structured records
 with source and retrieval time, preserving unfamiliar upstream fields rather than asking the
@@ -125,11 +131,14 @@ The automated suite uses synthetic clients at the upstream boundary. A release s
 
 ## Scope and roadmap
 
-The current release is read-only. Its in-chat UI renders the existing public, Alma, ILIAS,
-and Moodle structured data surfaces. It does not yet include university mail, professor
-roster/grading tools, registrations, submissions, or outbound messages. Those higher-risk
-surfaces require separate scopes and confirmation policies rather than extending the current
-read scopes. See the design specification for the original boundaries and
+The current release is read-only. Its in-chat UI renders public campus logistics and the
+existing Alma, ILIAS, and Moodle structured data surfaces. Public room availability is not a
+booking. A future booking flow must use a short-lived opaque intent and a widget-only commit
+action after explicit human confirmation; it will not be added until the upstream submission
+contract is verified. The plugin does not yet include university mail, professor roster or
+grading tools, registrations, submissions, or outbound messages. Those higher-risk surfaces
+require separate scopes and confirmation policies rather than extending the current read
+scopes. See the design specification for the original boundaries and
 [secure state notes](docs/session-storage.md) for the backend.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [PRIVACY.md](PRIVACY.md) before contributing or operating the service.

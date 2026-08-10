@@ -12,7 +12,7 @@ def test_plugin_manifest_points_to_real_components() -> None:
     manifest = json.loads((ROOT / ".codex-plugin/plugin.json").read_text())
 
     assert manifest["name"] == "tuebingen-agent-plugin"
-    assert manifest["version"] == "0.4.0"
+    assert manifest["version"] == "0.5.0"
     assert manifest["license"] == "Apache-2.0"
     assert (ROOT / manifest["skills"]).is_dir()
     assert (ROOT / manifest["mcpServers"]).is_file()
@@ -52,3 +52,17 @@ def test_production_source_has_no_local_credential_fallback() -> None:
     assert ".env.local" not in source
     assert "UniversityCredentials" not in source
     assert "from_env(" not in source
+
+
+def test_campus_skill_routes_all_campus_logistics_tools() -> None:
+    skill = (ROOT / "skills/tuebingen-campus-discovery/SKILL.md").read_text()
+
+    for tool_name in (
+        "public_canteen",
+        "public_buildings",
+        "public_building",
+        "public_room_resources",
+        "public_room_resource",
+        "public_room_availability",
+    ):
+        assert f"`{tool_name}`" in skill

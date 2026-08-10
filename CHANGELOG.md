@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0 - 2026-08-10
+
+- Adds public canteen detail, official building search and detail, study-room discovery,
+  room detail, and published availability tools.
+- Adds a dedicated inline campus component that safely renders nested menus, addresses,
+  room services, and availability without coercing records to object strings.
+- Fixes TIMMS detail and tree calls to match the current wrapper facade.
+- Keeps campus logistics anonymous and read-only; availability is not presented as a
+  reservation, and booking remains excluded pending a verified human-confirmed submit flow.
+
 ## 0.4.0 - 2026-08-10
 
 - Preserves ALMA exam records and returns an unknown earned-credit total instead of a

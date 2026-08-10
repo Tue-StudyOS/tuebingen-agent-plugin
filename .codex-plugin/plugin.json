@@ -1,7 +1,7 @@
 {
   "name": "tuebingen-agent-plugin",
-  "version": "0.4.0",
-  "description": "Read-only public campus and opt-in Alma, ILIAS, and Moodle workflows for the University of Tuebingen.",
+  "version": "0.5.0",
+  "description": "Read-only campus logistics and opt-in Alma, ILIAS, and Moodle workflows for the University of Tuebingen.",
   "author": {
     "name": "Tue-StudyOS",
     "url": "https://github.com/Tue-StudyOS"
@@ -14,8 +14,8 @@
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "University of Tuebingen",
-    "shortDescription": "Public campus and linked learning services",
-    "longDescription": "Use public University of Tuebingen services anonymously, or independently link Alma, ILIAS, and Moodle for read-only personal academic information.",
+    "shortDescription": "Campus logistics and linked learning services",
+    "longDescription": "Find University of Tuebingen canteens, buildings, study rooms, and public campus information anonymously, or independently link Alma, ILIAS, and Moodle for read-only personal academic information.",
     "developerName": "Tue-StudyOS",
     "category": "Education",
     "capabilities": ["Read-only", "Public data", "Independent service linking"],
@@ -23,6 +23,8 @@
     "privacyPolicyURL": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin/blob/main/PRIVACY.md",
     "defaultPrompt": [
       "What lectures are happening in Tuebingen today?",
+      "Where can I eat near Morgenstelle today?",
+      "Find an available study room tomorrow.",
       "Show my current Alma timetable.",
       "Show my current ILIAS and Moodle tasks and deadlines."
     ],

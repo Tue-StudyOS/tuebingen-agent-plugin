@@ -48,6 +48,7 @@ Create `public_client.py` with the existing protocols plus Anny and campus-detai
 ```python
 PublicClientFactory = Callable[[], PublicClient]
 
+
 async def public_call(
     factory: PublicClientFactory,
     operation: Callable[[PublicClient], object],
@@ -90,9 +91,13 @@ Create fake campus and Anny facades and tests for these exact calls:
 
 ```python
 await server.call_tool("public_canteen", {"canteen_id": 611, "menu_date": "2026-08-10"})
-await server.call_tool("public_buildings", {"query": "morgen", "area": "Karte A", "limit": 5})
+await server.call_tool(
+    "public_buildings", {"query": "morgen", "area": "Karte A", "limit": 5}
+)
 await server.call_tool("public_building", {"path": "/universitaet/.../morgenstelle-16/"})
-await server.call_tool("public_room_resources", {"query": "cube", "page": 1, "page_size": 10})
+await server.call_tool(
+    "public_room_resources", {"query": "cube", "page": 1, "page_size": 10}
+)
 await server.call_tool("public_room_resource", {"slug": "cube-ammerbau"})
 await server.call_tool(
     "public_room_availability",
@@ -112,7 +117,9 @@ Expected: collection fails because `campus_tools` is missing.
 Use one helper for envelope creation and one pure building filter:
 
 ```python
-def filter_buildings(directory: object, *, query: str, area: str, limit: int) -> dict[str, object]:
+def filter_buildings(
+    directory: object, *, query: str, area: str, limit: int
+) -> dict[str, object]:
     payload = serialize(directory)
     buildings = payload.get("buildings", [])
     # Case-insensitive title/area predicates; preserve matching record dictionaries unchanged.
