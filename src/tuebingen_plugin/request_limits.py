@@ -8,6 +8,7 @@ _LIMITED_PATHS = {
     "/connect/alma",
     "/disconnect/alma",
     "/oauth/alma",
+    "/oauth/university",
     "/register",
     "/revoke",
     "/token",

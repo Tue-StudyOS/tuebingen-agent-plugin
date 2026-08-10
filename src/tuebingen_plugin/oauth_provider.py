@@ -19,7 +19,9 @@ from pydantic import AnyUrl, BaseModel
 
 from tuebingen_plugin.oauth_store import OAuthStore
 
-_SCOPE = "alma:read"
+DEFAULT_SCOPE = "alma:read"
+SUPPORTED_SCOPES = (DEFAULT_SCOPE, "ilias:read", "moodle:read")
+RevocationHandler = Callable[[str, list[str]], None]
 
 
 class PendingAuthorization(BaseModel):
@@ -61,6 +63,7 @@ class SelfHostedOAuthProvider:
         code_ttl_seconds: int = 5 * 60,
         access_ttl_seconds: int = 60 * 60,
         refresh_ttl_seconds: int = 30 * 24 * 60 * 60,
+        on_revoke: RevocationHandler | None = None,
     ) -> None:
         self._issuer = issuer_url.rstrip("/")
         self._resource = resource_url.rstrip("/")
@@ -70,6 +73,7 @@ class SelfHostedOAuthProvider:
         self._code_ttl = code_ttl_seconds
         self._access_ttl = access_ttl_seconds
         self._refresh_ttl = refresh_ttl_seconds
+        self._on_revoke = on_revoke
 
     async def get_client(self, client_id: str) -> OAuthClientInformationFull | None:
         record = self._store.get("client", client_id)
@@ -92,9 +96,9 @@ class SelfHostedOAuthProvider:
         resource = (params.resource or self._resource).rstrip("/")
         if resource != self._resource:
             raise AuthorizeError("invalid_request", "Unsupported resource indicator")
-        scopes = params.scopes or [_SCOPE]
-        if any(scope != _SCOPE for scope in scopes):
-            raise AuthorizeError("invalid_scope", "Only alma:read is supported")
+        scopes = params.scopes or [DEFAULT_SCOPE]
+        if any(scope not in SUPPORTED_SCOPES for scope in scopes):
+            raise AuthorizeError("invalid_scope", "Unsupported university service scope")
         request_id = _opaque()
         pending = PendingAuthorization(
             client_id=client.client_id,
@@ -111,7 +115,7 @@ class SelfHostedOAuthProvider:
             pending.model_dump(mode="json"),
             expires_at=self._clock() + self._pending_ttl,
         )
-        return f"{self._issuer}/oauth/alma?{urlencode({'request': request_id})}"
+        return f"{self._issuer}/oauth/university?{urlencode({'request': request_id})}"
 
     async def load_pending_authorization(
         self, request_id: str
@@ -213,8 +217,10 @@ class SelfHostedOAuthProvider:
 
     async def revoke_token(self, token: AccessToken | RefreshToken) -> None:
         family_id = getattr(token, "family_id", None)
-        if isinstance(family_id, str):
-            self._store.delete_family(family_id)
+        removed = self._store.delete_family(family_id) if isinstance(family_id, str) else 0
+        subject = getattr(token, "subject", None)
+        if removed and isinstance(subject, str) and self._on_revoke is not None:
+            self._on_revoke(subject, list(token.scopes))
 
     async def exchange_identity_assertion(
         self,

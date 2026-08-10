@@ -32,10 +32,14 @@ def _provider() -> SelfHostedOAuthProvider:
     )
 
 
-def _params(*, resource: str = "https://plugin.example/mcp") -> AuthorizationParams:
+def _params(
+    *,
+    resource: str = "https://plugin.example/mcp",
+    scopes: list[str] | None = None,
+) -> AuthorizationParams:
     return AuthorizationParams(
         state="client-state",
-        scopes=["alma:read"],
+        scopes=scopes or ["alma:read"],
         code_challenge="challenge",
         redirect_uri="https://chatgpt.com/connector/oauth/callback",
         redirect_uri_provided_explicitly=True,
@@ -181,3 +185,45 @@ async def test_authorize_rejects_token_for_another_resource() -> None:
         await provider.authorize(client, _params(resource="https://attacker.example/mcp"))
 
     assert error.value.error == "invalid_request"
+
+
+@pytest.mark.asyncio
+async def test_authorize_accepts_independent_learning_service_scopes() -> None:
+    provider = _provider()
+    client = _client()
+
+    login_url = await provider.authorize(
+        client, _params(scopes=["ilias:read", "moodle:read"])
+    )
+    request_id = parse_qs(urlparse(login_url).query)["request"][0]
+    pending = await provider.load_pending_authorization(request_id)
+
+    assert urlparse(login_url).path == "/oauth/university"
+    assert pending is not None
+    assert pending.scopes == ["ilias:read", "moodle:read"]
+
+
+@pytest.mark.asyncio
+async def test_token_revocation_removes_only_its_scoped_service_sessions() -> None:
+    revoked: list[tuple[str, tuple[str, ...]]] = []
+    provider = SelfHostedOAuthProvider(
+        issuer_url="https://plugin.example",
+        resource_url="https://plugin.example/mcp",
+        store=InMemoryOAuthStore(),
+        on_revoke=lambda subject, scopes: revoked.append((subject, tuple(scopes))),
+    )
+    client = _client()
+    await provider.register_client(client)
+    login_url = await provider.authorize(client, _params(scopes=["ilias:read"]))
+    request_id = parse_qs(urlparse(login_url).query)["request"][0]
+    callback = await provider.approve_authorization(request_id, subject="student")
+    code_value = parse_qs(urlparse(callback).query)["code"][0]
+    code = await provider.load_authorization_code(client, code_value)
+    assert code is not None
+    tokens = await provider.exchange_authorization_code(client, code)
+    access = await provider.load_access_token(tokens.access_token)
+    assert access is not None
+
+    await provider.revoke_token(access)
+
+    assert revoked == [("student", ("ilias:read",))]

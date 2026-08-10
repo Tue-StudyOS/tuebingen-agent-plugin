@@ -19,6 +19,8 @@ PUBLIC_TOOL_NAMES = (
     "public_canteens",
     "public_seat_availability",
     "public_timms_search",
+    "public_timms_recording",
+    "public_timms_browse",
 )
 
 _NOAUTH = {"securitySchemes": [{"type": "noauth"}]}
@@ -49,6 +51,12 @@ class _CampusPublic(Protocol):
 
 class _TimmsPublic(Protocol):
     def search(self, query: str, *, offset: int = 0, limit: int = 20) -> object: ...
+
+    def fetch_item(self, item_id: str) -> object: ...
+
+    def fetch_tree(
+        self, *, node_id: str | None = None, node_path: str | None = None
+    ) -> object: ...
 
 
 class PublicClient(Protocol):
@@ -148,5 +156,32 @@ def register_public_tools(
         """Search public TIMMS lecture recordings by keyword."""
         data = await _call(
             factory, lambda client: client.timms.search(query, offset=offset, limit=limit)
+        )
+        return response_envelope("timms_public", data)
+
+    @server.tool(
+        name="public_timms_recording",
+        annotations=_READ_ONLY,
+        meta=_NOAUTH,
+        structured_output=True,
+    )
+    async def timms_recording(item_id: str) -> dict[str, Any]:
+        """Read metadata and playback information for one public TIMMS recording."""
+        data = await _call(factory, lambda client: client.timms.fetch_item(item_id))
+        return response_envelope("timms_public", data)
+
+    @server.tool(
+        name="public_timms_browse",
+        annotations=_READ_ONLY,
+        meta=_NOAUTH,
+        structured_output=True,
+    )
+    async def timms_browse(
+        node_id: str | None = None, node_path: str | None = None
+    ) -> dict[str, Any]:
+        """Browse the public TIMMS collection tree, optionally opening one node."""
+        data = await _call(
+            factory,
+            lambda client: client.timms.fetch_tree(node_id=node_id, node_path=node_path),
         )
         return response_envelope("timms_public", data)

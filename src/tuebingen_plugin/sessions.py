@@ -37,6 +37,8 @@ class AlmaSessionRegistry:
         clock: Callable[[], float] = time,
         store: SessionStore | None = None,
         client_factory: Callable[[], object] | None = None,
+        service_name: str = "Alma",
+        storage_prefix: str = "",
     ) -> None:
         if (store is None) != (client_factory is None):
             raise ValueError("store and client_factory must be configured together")
@@ -44,6 +46,8 @@ class AlmaSessionRegistry:
         self._clock = clock
         self._store = store
         self._client_factory = client_factory
+        self._service_name = service_name
+        self._storage_prefix = storage_prefix.strip()
         self._entries: dict[str, _Entry] = {}
         self._lock = RLock()
 
@@ -64,7 +68,8 @@ class AlmaSessionRegistry:
                 entry = self._restore(subject)
                 if entry is None:
                     raise PluginError(
-                        "connection_required", "Link Alma before using this tool."
+                        "connection_required",
+                        f"Connect {self._service_name} before using this tool.",
                     )
                 self._entries[subject] = entry
             if entry.expires_at <= self._clock():
@@ -74,7 +79,10 @@ class AlmaSessionRegistry:
                 return entry.client
         _close_client(expired)
         self._delete_persisted(subject)
-        raise PluginError("session_expired", "The Alma session expired; link Alma again.")
+        raise PluginError(
+            "session_expired",
+            f"The {self._service_name} session expired; connect it again.",
+        )
 
     def status(self, subject: str) -> dict[str, object]:
         try:
@@ -108,39 +116,47 @@ class AlmaSessionRegistry:
         if self._store is None:
             return
         try:
-            self._store.put(subject, _serialize_cookies(client), expires_at)
+            self._store.put(
+                self._storage_key(subject), _serialize_cookies(client), expires_at
+            )
         except (SessionStoreError, TypeError, ValueError) as error:
             raise PluginError(
-                "session_unavailable", "The Alma session could not be stored securely."
+                "session_unavailable",
+                f"The {self._service_name} session could not be stored securely.",
             ) from error
 
     def _restore(self, subject: str) -> _Entry | None:
         if self._store is None or self._client_factory is None:
             return None
         try:
-            stored = self._store.get(subject)
+            stored = self._store.get(self._storage_key(subject))
             if stored is None:
                 return None
             if stored.expires_at <= self._clock():
-                self._store.delete(subject)
+                self._store.delete(self._storage_key(subject))
                 return None
             client = self._client_factory()
             _restore_cookies(client, stored.payload)
             return _Entry(client=client, expires_at=stored.expires_at)
         except (SessionStoreError, TypeError, ValueError) as error:
             raise PluginError(
-                "session_unavailable", "The Alma session could not be restored securely."
+                "session_unavailable",
+                f"The {self._service_name} session could not be restored securely.",
             ) from error
 
     def _delete_persisted(self, subject: str) -> bool:
         if self._store is None:
             return False
         try:
-            return self._store.delete(subject)
+            return self._store.delete(self._storage_key(subject))
         except SessionStoreError as error:
             raise PluginError(
-                "session_unavailable", "The Alma session could not be removed securely."
+                "session_unavailable",
+                f"The {self._service_name} session could not be removed securely.",
             ) from error
+
+    def _storage_key(self, subject: str) -> str:
+        return f"{self._storage_prefix}:{subject}" if self._storage_prefix else subject
 
 
 def _close_client(client: object) -> None:
@@ -182,5 +198,5 @@ def _cookie_jar(client: object) -> RequestsCookieJar:
     session = getattr(client, "session", None)
     jar = getattr(session, "cookies", None)
     if not isinstance(jar, RequestsCookieJar):
-        raise TypeError("Alma client does not expose a requests cookie jar")
+        raise TypeError("service client does not expose a requests cookie jar")
     return jar

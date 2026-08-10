@@ -61,7 +61,11 @@ def test_health_and_oauth_resource_metadata_are_public() -> None:
     assert metadata.status_code == 200
     assert metadata.json()["resource"] == "https://plugin.example/mcp"
     assert metadata.json()["authorization_servers"] == ["https://plugin.example/"]
-    assert metadata.json()["scopes_supported"] == ["alma:read"]
+    assert metadata.json()["scopes_supported"] == [
+        "alma:read",
+        "ilias:read",
+        "moodle:read",
+    ]
 
 
 def test_all_routes_reject_untrusted_host_header() -> None:

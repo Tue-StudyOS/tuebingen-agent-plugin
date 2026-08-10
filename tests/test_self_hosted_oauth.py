@@ -75,7 +75,7 @@ def test_self_hosted_oauth_login_authorizes_private_alma_tool() -> None:
         )
         assert authorize.status_code == 302
         login_url = authorize.headers["location"]
-        assert urlparse(login_url).path == "/oauth/alma"
+        assert urlparse(login_url).path == "/oauth/university"
 
         login_form = client.get(login_url)
         assert login_form.status_code == 200
@@ -86,7 +86,7 @@ def test_self_hosted_oauth_login_authorizes_private_alma_tool() -> None:
         csrf = client.cookies["oauth_csrf"]
 
         approved = client.post(
-            "/oauth/alma",
+            "/oauth/university",
             data={
                 "request": request_id,
                 "csrf_token": csrf,

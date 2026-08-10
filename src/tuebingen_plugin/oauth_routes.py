@@ -9,11 +9,10 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 from starlette.routing import BaseRoute, Route
 
-from tuebingen_plugin.alma_login import ClientFactory, authenticate_alma, close_alma
 from tuebingen_plugin.config import Settings
 from tuebingen_plugin.oauth_provider import SelfHostedOAuthProvider
 from tuebingen_plugin.rate_limit import AttemptLimiter
-from tuebingen_plugin.sessions import AlmaSessionRegistry
+from tuebingen_plugin.service_login import OAuthServiceConnector, close_service
 
 _CSRF_COOKIE = "oauth_csrf"
 _HEADERS = {
@@ -32,8 +31,7 @@ def alma_oauth_routes(
     settings: Settings,
     *,
     provider: SelfHostedOAuthProvider,
-    sessions: AlmaSessionRegistry,
-    client_factory: ClientFactory,
+    connectors: tuple[OAuthServiceConnector, ...],
     subject_key: bytes,
     limiter: AttemptLimiter | None = None,
 ) -> list[BaseRoute]:
@@ -44,8 +42,14 @@ def alma_oauth_routes(
         pending = await provider.load_pending_authorization(request_id)
         if pending is None:
             return _message("This authorization request is invalid or expired.", 400)
+        selected = _selected_connectors(pending.scopes, connectors)
+        if not selected:
+            return _message("This authorization request has no supported service.", 400)
         csrf = token_urlsafe(32)
-        response = HTMLResponse(_login_html(request_id, csrf), headers=_HEADERS)
+        response = HTMLResponse(
+            _login_html(request_id, csrf, [item.label for item in selected]),
+            headers=_HEADERS,
+        )
         response.set_cookie(
             _CSRF_COOKIE,
             csrf,
@@ -82,23 +86,40 @@ def alma_oauth_routes(
             or await provider.load_pending_authorization(request_id) is None
         ):
             return _message("This authorization request could not be verified.", 400)
+        pending = await provider.load_pending_authorization(request_id)
+        if pending is None:
+            return _message("This authorization request could not be verified.", 400)
+        selected = _selected_connectors(pending.scopes, connectors)
+        if not selected:
+            return _message("This authorization request has no supported service.", 400)
 
-        alma = client_factory()
+        authenticated: list[tuple[OAuthServiceConnector, object]] = []
         try:
-            await authenticate_alma(alma, username, password)
+            for connector in selected:
+                service_client = connector.client_factory()
+                try:
+                    await connector.authenticate(service_client, username, password)
+                except Exception:
+                    close_service(service_client)
+                    raise
+                authenticated.append((connector, service_client))
         except Exception:
-            close_alma(alma)
-            return _message("Alma rejected the credentials. Please try again.", 401)
+            for _, service_client in authenticated:
+                close_service(service_client)
+            labels = ", ".join(item.label for item in selected)
+            return _message(f"{labels} rejected the credentials. Please try again.", 401)
         finally:
             del password
 
         subject = derive_subject(username, subject_key)
         del username
         try:
-            sessions.put(subject, alma)
+            for connector, service_client in authenticated:
+                connector.sessions.put(subject, service_client)
             callback = await provider.approve_authorization(request_id, subject=subject)
         except Exception:
-            sessions.disconnect(subject)
+            for connector, _ in authenticated:
+                connector.sessions.disconnect(subject)
             return _message("Authorization could not be completed. Try again.", 503)
         attempt_limiter.clear(client_key)
         return RedirectResponse(
@@ -106,6 +127,8 @@ def alma_oauth_routes(
         )
 
     return [
+        Route("/oauth/university", login_form, methods=["GET"]),
+        Route("/oauth/university", login, methods=["POST"]),
         Route("/oauth/alma", login_form, methods=["GET"]),
         Route("/oauth/alma", login, methods=["POST"]),
     ]
@@ -113,11 +136,13 @@ def alma_oauth_routes(
 
 def derive_subject(username: str, key: bytes) -> str:
     normalized = username.strip().casefold().encode()
-    digest = hmac.new(key, b"alma-subject:" + normalized, hashlib.sha256).hexdigest()
-    return f"alma:{digest}"
+    digest = hmac.new(key, b"university-subject:" + normalized, hashlib.sha256).hexdigest()
+    return f"university:{digest}"
 
 
-def _login_html(request_id: str, csrf: str) -> str:
+def _login_html(request_id: str, csrf: str, labels: list[str]) -> str:
+    service_names = ", ".join(labels)
+    heading = f"Connect {service_names}"
     return (
         "<!doctype html><html><head><meta charset=utf-8>"
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -128,8 +153,9 @@ def _login_html(request_id: str, csrf: str) -> str:
         "input{box-sizing:border-box;width:100%;padding:.75rem;margin-top:.35rem}"
         "button{width:100%;padding:.8rem;background:#a51e37;color:white;border:0;"
         "border-radius:8px;font-weight:600}</style></head><body><main>"
-        "<h1>Connect Alma</h1><p>Sign in with your University account. The service "
-        "uses the resulting Alma session and immediately discards your password.</p>"
+        f"<h1>{escape(heading)}</h1><p>Sign in with your University account. "
+        f"The service creates only the selected {escape(service_names)} session and "
+        "immediately discards your password.</p>"
         '<form method="post"><input type="hidden" name="request" value="'
         f'{escape(request_id)}"><input type="hidden" name="csrf_token" value="'
         f'{escape(csrf)}"><label>University username<input name="username" '
@@ -147,3 +173,10 @@ def _message(message: str, status_code: int) -> HTMLResponse:
 
 def _value(value: object) -> str:
     return value if isinstance(value, str) else ""
+
+
+def _selected_connectors(
+    scopes: list[str], connectors: tuple[OAuthServiceConnector, ...]
+) -> tuple[OAuthServiceConnector, ...]:
+    by_scope = {connector.scope: connector for connector in connectors}
+    return tuple(by_scope[scope] for scope in scopes if scope in by_scope)

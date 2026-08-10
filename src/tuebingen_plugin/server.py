@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from secrets import token_bytes
 from typing import cast
 
@@ -18,18 +19,27 @@ from starlette.responses import JSONResponse
 from starlette.routing import BaseRoute, Route
 from starlette.types import ASGIApp
 from tue_api_wrapper.client import AlmaClient  # type: ignore[import-untyped]
+from tue_api_wrapper.ilias_client import IliasClient  # type: ignore[import-untyped]
+from tue_api_wrapper.moodle_client import MoodleClient  # type: ignore[import-untyped]
 
-from tuebingen_plugin.alma_login import ClientFactory
+from tuebingen_plugin.alma_login import ClientFactory, authenticate_alma
 from tuebingen_plugin.alma_tools import register_alma_tools
 from tuebingen_plugin.config import Settings
 from tuebingen_plugin.connection_intents import ConnectionIntentRegistry
 from tuebingen_plugin.connection_routes import connection_routes
+from tuebingen_plugin.ilias_tools import register_ilias_tools
 from tuebingen_plugin.mcp_transport import StatelessMcpTransportMiddleware
-from tuebingen_plugin.oauth_provider import SelfHostedOAuthProvider
+from tuebingen_plugin.moodle_tools import register_moodle_tools
+from tuebingen_plugin.oauth_provider import SUPPORTED_SCOPES, SelfHostedOAuthProvider
 from tuebingen_plugin.oauth_routes import alma_oauth_routes
 from tuebingen_plugin.oauth_store import EncryptedSQLiteOAuthStore, InMemoryOAuthStore
 from tuebingen_plugin.public_tools import PublicClientFactory, register_public_tools
 from tuebingen_plugin.request_limits import RequestBodyLimitMiddleware
+from tuebingen_plugin.service_login import (
+    Authenticator,
+    OAuthServiceConnector,
+    authenticate_login,
+)
 from tuebingen_plugin.session_store import EncryptedSQLiteSessionStore
 from tuebingen_plugin.sessions import AlmaSessionRegistry
 
@@ -39,10 +49,14 @@ def create_app(
     *,
     public_client_factory: PublicClientFactory | None = None,
     alma_client_factory: ClientFactory | None = None,
+    ilias_client_factory: Callable[[], object] | None = None,
+    moodle_client_factory: Callable[[], object] | None = None,
     token_verifier: TokenVerifier | None = None,
 ) -> ASGIApp:
     config = settings or Settings()  # type: ignore[call-arg]
-    client_factory = alma_client_factory or cast(ClientFactory, AlmaClient)
+    alma_factory = alma_client_factory or cast(ClientFactory, AlmaClient)
+    ilias_factory = ilias_client_factory or cast(Callable[[], object], IliasClient)
+    moodle_factory = moodle_client_factory or cast(Callable[[], object], MoodleClient)
     encryption_key = config.state_key
     if config.state_database_path is not None:
         if encryption_key is None:  # guarded by Settings validation
@@ -54,33 +68,73 @@ def create_app(
         sessions = AlmaSessionRegistry(
             config.alma_session_ttl_seconds,
             store=store,
-            client_factory=client_factory,
+            client_factory=alma_factory,
+            service_name="Alma",
+        )
+        ilias_sessions = AlmaSessionRegistry(
+            config.alma_session_ttl_seconds,
+            store=store,
+            client_factory=ilias_factory,
+            service_name="ILIAS",
+            storage_prefix="ilias",
+        )
+        moodle_sessions = AlmaSessionRegistry(
+            config.alma_session_ttl_seconds,
+            store=store,
+            client_factory=moodle_factory,
+            service_name="Moodle",
+            storage_prefix="moodle",
         )
     else:
         sessions = AlmaSessionRegistry(config.alma_session_ttl_seconds)
+        ilias_sessions = AlmaSessionRegistry(
+            config.alma_session_ttl_seconds, service_name="ILIAS"
+        )
+        moodle_sessions = AlmaSessionRegistry(
+            config.alma_session_ttl_seconds, service_name="Moodle"
+        )
     subject_key = encryption_key or token_bytes(32)
     oauth_store = (
         EncryptedSQLiteOAuthStore(config.state_database_path, encryption_key=subject_key)
         if config.state_database_path is not None
         else InMemoryOAuthStore()
     )
+
+    def revoke_service_sessions(subject: str, scopes: list[str]) -> None:
+        by_scope = {
+            "alma:read": sessions,
+            "ilias:read": ilias_sessions,
+            "moodle:read": moodle_sessions,
+        }
+        for scope in scopes:
+            registry = by_scope.get(scope)
+            if registry is not None:
+                registry.disconnect(subject)
+
     provider = SelfHostedOAuthProvider(
         issuer_url=config.issuer,
         resource_url=config.resource_url,
         store=oauth_store,
+        on_revoke=revoke_service_sessions,
     )
     intents = ConnectionIntentRegistry(config.connection_intent_ttl_seconds)
 
     server = MCPServer(
         "tuebingen-agent-plugin",
         instructions=(
-            "Use public tools anonymously. For personal Alma data, call "
-            "alma_connection_status and ask the user to open its browser link. "
-            "Never request university credentials in chat or infer grades or credits."
+            "Use public tools anonymously. Personal Alma, ILIAS, and Moodle tools use "
+            "independent OAuth scopes; request only the service needed. Never request "
+            "university credentials in chat or infer grades, credits, or completion."
         ),
     )
     register_public_tools(server, client_factory=public_client_factory)
     register_alma_tools(server, settings=config, sessions=sessions, intents=intents)
+    register_ilias_tools(
+        server, sessions=ilias_sessions, public_base_url=config.public_base_url
+    )
+    register_moodle_tools(
+        server, sessions=moodle_sessions, public_base_url=config.public_base_url
+    )
 
     app = server.streamable_http_app(
         streamable_http_path="/mcp",
@@ -108,7 +162,7 @@ def create_app(
             ),
             client_registration_options=ClientRegistrationOptions(
                 enabled=True,
-                valid_scopes=["alma:read"],
+                valid_scopes=list(SUPPORTED_SCOPES),
                 default_scopes=["alma:read"],
             ),
             revocation_options=RevocationOptions(enabled=True),
@@ -118,7 +172,7 @@ def create_app(
         create_protected_resource_routes(
             resource_url=resource_url,
             authorization_servers=[authorization_server],
-            scopes_supported=["alma:read"],
+            scopes_supported=list(SUPPORTED_SCOPES),
             resource_name="University of Tuebingen Agent Plugin",
             resource_documentation=AnyHttpUrl(
                 "https://github.com/Tue-StudyOS/tuebingen-agent-plugin"
@@ -129,8 +183,29 @@ def create_app(
         alma_oauth_routes(
             config,
             provider=provider,
-            sessions=sessions,
-            client_factory=client_factory,
+            connectors=(
+                OAuthServiceConnector(
+                    scope="alma:read",
+                    label="Alma",
+                    sessions=sessions,
+                    client_factory=alma_factory,
+                    authenticate=cast(Authenticator, authenticate_alma),
+                ),
+                OAuthServiceConnector(
+                    scope="ilias:read",
+                    label="ILIAS",
+                    sessions=ilias_sessions,
+                    client_factory=ilias_factory,
+                    authenticate=authenticate_login,
+                ),
+                OAuthServiceConnector(
+                    scope="moodle:read",
+                    label="Moodle",
+                    sessions=moodle_sessions,
+                    client_factory=moodle_factory,
+                    authenticate=authenticate_login,
+                ),
+            ),
             subject_key=subject_key,
         )
     )
@@ -139,7 +214,7 @@ def create_app(
             config,
             intents=intents,
             sessions=sessions,
-            client_factory=client_factory,
+            client_factory=alma_factory,
         )
     )
     app.router.routes = [*public_routes, *app.router.routes]

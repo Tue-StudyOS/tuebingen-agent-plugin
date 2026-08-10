@@ -38,6 +38,14 @@ class _Timms:
     def search(self, query: str, *, offset: int, limit: int) -> list[dict[str, Any]]:
         return [{"query": query, "offset": offset, "limit": limit}]
 
+    def fetch_item(self, item_id: str) -> list[dict[str, Any]]:
+        return [{"item_id": item_id, "title": "Robotics recording"}]
+
+    def fetch_tree(
+        self, *, node_id: str | None = None, node_path: str | None = None
+    ) -> list[dict[str, Any]]:
+        return [{"node_id": node_id, "node_path": node_path}]
+
 
 class _PublicClient:
     alma = _Alma()
@@ -107,6 +115,18 @@ async def test_module_search_returns_serialized_source_envelope(server: MCPServe
             {"query": "robotics", "offset": 2, "limit": 4},
             "timms_public",
             {"query": "robotics", "offset": 2, "limit": 4},
+        ),
+        (
+            "public_timms_recording",
+            {"item_id": "42"},
+            "timms_public",
+            {"item_id": "42", "title": "Robotics recording"},
+        ),
+        (
+            "public_timms_browse",
+            {"node_id": "7", "node_path": "1/7"},
+            "timms_public",
+            {"node_id": "7", "node_path": "1/7"},
         ),
     ],
 )

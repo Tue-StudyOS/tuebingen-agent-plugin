@@ -18,6 +18,11 @@ class _AlmaClient:
         self.session = Session()
 
 
+class _IliasClient:
+    def __init__(self) -> None:
+        self.session = Session()
+
+
 def _store(path: Path) -> EncryptedSQLiteSessionStore:
     return EncryptedSQLiteSessionStore(path, encryption_key=_KEY)
 
@@ -112,3 +117,45 @@ def test_tampered_encrypted_session_fails_closed(tmp_path: Path) -> None:
         restarted.get("auth0|student")
 
     assert error.value.code == "session_unavailable"
+
+
+def test_service_session_namespaces_do_not_overwrite_each_other(tmp_path: Path) -> None:
+    database = tmp_path / "sessions.sqlite3"
+    alma = AlmaSessionRegistry(
+        60,
+        store=_store(database),
+        client_factory=_AlmaClient,
+        service_name="Alma",
+        storage_prefix="",
+    )
+    ilias = AlmaSessionRegistry(
+        60,
+        store=_store(database),
+        client_factory=_IliasClient,
+        service_name="ILIAS",
+        storage_prefix="ilias",
+    )
+    alma_client = _AlmaClient()
+    alma_client.session.cookies.set("service", "alma")
+    ilias_client = _IliasClient()
+    ilias_client.session.cookies.set("service", "ilias")
+
+    alma.put("student", alma_client)
+    ilias.put("student", ilias_client)
+
+    restored_alma = AlmaSessionRegistry(
+        60,
+        store=_store(database),
+        client_factory=_AlmaClient,
+        service_name="Alma",
+        storage_prefix="",
+    ).get("student")
+    restored_ilias = AlmaSessionRegistry(
+        60,
+        store=_store(database),
+        client_factory=_IliasClient,
+        service_name="ILIAS",
+        storage_prefix="ilias",
+    ).get("student")
+    assert restored_alma.session.cookies.get("service") == "alma"
+    assert restored_ilias.session.cookies.get("service") == "ilias"
