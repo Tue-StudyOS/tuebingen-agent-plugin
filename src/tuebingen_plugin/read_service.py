@@ -56,6 +56,13 @@ class ConnectedReadService:
         self._session_error_types = session_error_types
 
     async def call(self, operation: ClientOperation) -> CallToolResult:
+        try:
+            data = await self.run(operation)
+            return _success(response_envelope(self._name, safe_connected_data(data)))
+        except PluginError as error:
+            return self.failure(error)
+
+    async def run(self, operation: ClientOperation) -> object:
         subject: str | None = None
         try:
             identity = require_identity(self._token_provider(), self._scope)
@@ -63,27 +70,23 @@ class ConnectedReadService:
             client = self._sessions.get(subject)
             data = await anyio.to_thread.run_sync(operation, client)
             self._sessions.refresh(subject)
-            return _success(response_envelope(self._name, safe_connected_data(data)))
-        except self._session_error_types:
+            return data
+        except self._session_error_types as error:
             if subject is not None:
                 self._sessions.disconnect(subject)
-            return self._failure(
-                PluginError(
-                    "session_expired",
-                    f"The {self._name} session expired; connect it again.",
-                )
-            )
-        except PluginError as error:
-            return self._failure(error)
-        except Exception:
-            return self._failure(
-                PluginError(
-                    "upstream_unavailable",
-                    f"{self._name.title()} is temporarily unavailable.",
-                )
-            )
+            raise PluginError(
+                "session_expired",
+                f"The {self._name} session expired; connect it again.",
+            ) from error
+        except PluginError:
+            raise
+        except Exception as error:
+            raise PluginError(
+                "upstream_unavailable",
+                f"{self._name.title()} is temporarily unavailable.",
+            ) from error
 
-    def _failure(self, error: PluginError) -> CallToolResult:
+    def failure(self, error: PluginError) -> CallToolResult:
         payload = error.as_dict()
         return CallToolResult(
             content=[TextContent(type="text", text=json.dumps(payload))],

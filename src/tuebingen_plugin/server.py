@@ -22,6 +22,7 @@ from tue_api_wrapper.client import AlmaClient  # type: ignore[import-untyped]
 from tue_api_wrapper.ilias_client import IliasClient  # type: ignore[import-untyped]
 from tue_api_wrapper.mail_client import MailClient  # type: ignore[import-untyped]
 from tue_api_wrapper.moodle_client import MoodleClient  # type: ignore[import-untyped]
+from tue_api_wrapper.ppi_client import PpiClient  # type: ignore[import-untyped]
 
 from tuebingen_plugin.alma_login import ClientFactory, authenticate_alma
 from tuebingen_plugin.alma_tools import register_alma_tools
@@ -37,6 +38,7 @@ from tuebingen_plugin.moodle_tools import register_moodle_tools
 from tuebingen_plugin.oauth_provider import SUPPORTED_SCOPES, SelfHostedOAuthProvider
 from tuebingen_plugin.oauth_routes import alma_oauth_routes
 from tuebingen_plugin.oauth_store import EncryptedSQLiteOAuthStore, InMemoryOAuthStore
+from tuebingen_plugin.ppi_tools import register_ppi_tools
 from tuebingen_plugin.public_client import PublicClientFactory
 from tuebingen_plugin.public_tools import register_public_tools
 from tuebingen_plugin.request_limits import RequestBodyLimitMiddleware
@@ -60,6 +62,7 @@ def create_app(
     ilias_client_factory: Callable[[], object] | None = None,
     moodle_client_factory: Callable[[], object] | None = None,
     mail_client_factory: Callable[[], object] | None = None,
+    ppi_client_factory: Callable[[], object] | None = None,
     token_verifier: TokenVerifier | None = None,
 ) -> ASGIApp:
     config = settings or Settings()  # type: ignore[call-arg]
@@ -68,6 +71,7 @@ def create_app(
     ilias_factory = with_same_origin_redirects(raw_ilias_factory, origin=ILIAS_ORIGIN)
     moodle_factory = moodle_client_factory or cast(Callable[[], object], MoodleClient)
     mail_factory = mail_client_factory or cast(Callable[[], object], MailClient)
+    ppi_factory = ppi_client_factory or cast(Callable[[], object], PpiClient)
     encryption_key = config.state_key
     if config.state_database_path is not None:
         if encryption_key is None:  # guarded by Settings validation
@@ -96,6 +100,13 @@ def create_app(
             service_name="Moodle",
             storage_prefix="moodle",
         )
+        ppi_sessions = AlmaSessionRegistry(
+            config.alma_session_ttl_seconds,
+            store=store,
+            client_factory=ppi_factory,
+            service_name="PPI",
+            storage_prefix="ppi",
+        )
     else:
         sessions = AlmaSessionRegistry(config.alma_session_ttl_seconds)
         ilias_sessions = AlmaSessionRegistry(
@@ -103,6 +114,9 @@ def create_app(
         )
         moodle_sessions = AlmaSessionRegistry(
             config.alma_session_ttl_seconds, service_name="Moodle"
+        )
+        ppi_sessions = AlmaSessionRegistry(
+            config.alma_session_ttl_seconds, service_name="PPI"
         )
     mail_sessions = AlmaSessionRegistry(
         config.alma_session_ttl_seconds, service_name="Mail"
@@ -123,6 +137,7 @@ def create_app(
                 "ilias:read": ilias_sessions,
                 "moodle:read": moodle_sessions,
                 "mail:read": mail_sessions,
+                "ppi:read": ppi_sessions,
             },
         )
 
@@ -137,8 +152,8 @@ def create_app(
     server = MCPServer(
         "tuebingen-agent-plugin",
         instructions=(
-            "Use public tools anonymously. Personal Alma, ILIAS, Moodle, and Mail "
-            "tools use "
+            "Use public tools anonymously. Personal Alma, ILIAS, Moodle, Mail, and "
+            "PPI tools use "
             "independent OAuth scopes; request only the service needed. Never request "
             "university credentials in chat or infer grades, credits, or completion."
         ),
@@ -154,6 +169,9 @@ def create_app(
     )
     register_mail_tools(
         server, sessions=mail_sessions, public_base_url=config.public_base_url
+    )
+    register_ppi_tools(
+        server, sessions=ppi_sessions, public_base_url=config.public_base_url
     )
     register_private_discovery_tools(
         server,
@@ -241,6 +259,14 @@ def create_app(
                     credential_group="university",
                     sessions=mail_sessions,
                     client_factory=mail_factory,
+                    authenticate=authenticate_login,
+                ),
+                OAuthServiceConnector(
+                    scope="ppi:read",
+                    label="PPI",
+                    credential_group="ppi",
+                    sessions=ppi_sessions,
+                    client_factory=ppi_factory,
                     authenticate=authenticate_login,
                 ),
             ),

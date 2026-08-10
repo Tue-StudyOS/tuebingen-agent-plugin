@@ -239,11 +239,12 @@ _WIDGET_HTML = r"""<!doctype html>
     return section;
   }
 
-  function renderMail(data) {
+  function renderScopedData(data, service) {
+    const mail = service === "mail";
     const section = element("section", undefined, "stack");
     section.append(
-      element("h2", "University Mail · read-only"),
-      element("p", "Private message data is shown only for this requested tool result. Messages cannot be sent or moved.", "muted"),
+      element("h2", mail ? "University Mail · read-only" : "PPI exam protocols · read-only"),
+      element("p", mail ? "Private message data is shown only for this requested tool result. Messages cannot be sent or moved." : "PPI uses a separate password. Token counts are informational; borrowing and token requests are unavailable.", "muted"),
     );
     section.append(...(data && typeof data === "object" && !Array.isArray(data) ? renderObject(data) : [renderValue(data)]));
     return section;
@@ -255,7 +256,7 @@ _WIDGET_HTML = r"""<!doctype html>
     if (output.error) return replace(element("p", errorMessage(output), "error"));
     if (Object.hasOwn(output, "connected")) return renderConnection(output, metadata);
     const data = output.data ?? output;
-    if (output.source_service === "mail") replace(renderMail(data));
+    if (["mail", "ppi"].includes(output.source_service)) replace(renderScopedData(data, output.source_service));
     else replace(...(data && typeof data === "object" && !Array.isArray(data) ? renderObject(data) : [renderValue(data)]));
     if (output.source_service || output.retrieved_at) {
       const footer = element("p", undefined, "muted source");
