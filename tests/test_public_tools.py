@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 from mcp.server import MCPServer
 
+from tuebingen_plugin.public_client import PublicClientFactory
 from tuebingen_plugin.public_tools import PUBLIC_TOOL_NAMES, register_public_tools
 
 
@@ -38,10 +39,10 @@ class _Timms:
     def search(self, query: str, *, offset: int, limit: int) -> list[dict[str, Any]]:
         return [{"query": query, "offset": offset, "limit": limit}]
 
-    def fetch_item(self, item_id: str) -> list[dict[str, Any]]:
+    def item(self, item_id: str) -> list[dict[str, Any]]:
         return [{"item_id": item_id, "title": "Robotics recording"}]
 
-    def fetch_tree(
+    def tree(
         self, *, node_id: str | None = None, node_path: str | None = None
     ) -> list[dict[str, Any]]:
         return [{"node_id": node_id, "node_path": node_path}]
@@ -56,7 +57,8 @@ class _PublicClient:
 @pytest.fixture
 def server() -> MCPServer:
     instance = MCPServer("test")
-    register_public_tools(instance, client_factory=_PublicClient)
+    factory: PublicClientFactory = _PublicClient
+    register_public_tools(instance, client_factory=factory)
     return instance
 
 

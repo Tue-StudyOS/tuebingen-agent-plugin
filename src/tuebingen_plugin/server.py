@@ -33,7 +33,8 @@ from tuebingen_plugin.moodle_tools import register_moodle_tools
 from tuebingen_plugin.oauth_provider import SUPPORTED_SCOPES, SelfHostedOAuthProvider
 from tuebingen_plugin.oauth_routes import alma_oauth_routes
 from tuebingen_plugin.oauth_store import EncryptedSQLiteOAuthStore, InMemoryOAuthStore
-from tuebingen_plugin.public_tools import PublicClientFactory, register_public_tools
+from tuebingen_plugin.public_client import PublicClientFactory
+from tuebingen_plugin.public_tools import register_public_tools
 from tuebingen_plugin.request_limits import RequestBodyLimitMiddleware
 from tuebingen_plugin.service_login import (
     Authenticator,
