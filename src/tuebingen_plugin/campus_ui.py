@@ -70,7 +70,10 @@ _CAMPUS_WIDGET_HTML = r"""<!doctype html>
     .field { display: grid; grid-template-columns: minmax(80px,.6fr) minmax(100px,1.4fr); gap: 8px; padding: 4px 0; }
     .field > span:first-child { color: color-mix(in srgb, CanvasText 62%, transparent); }
     .stack { display: grid; gap: 7px; }
+    .timeline { display: grid; gap: 9px; border-left: 2px solid color-mix(in srgb, CanvasText 18%, transparent); padding-left: 12px; }
     .tag { display: inline-block; margin: 2px 4px 2px 0; padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, CanvasText 9%, transparent); }
+    .source { margin-top: 14px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, CanvasText 12%, transparent); }
+    progress { width: 100%; accent-color: #a51e37; }
     a { color: LinkText; overflow-wrap: anywhere; }
   </style>
 </head>
@@ -105,9 +108,17 @@ _CAMPUS_WIDGET_HTML = r"""<!doctype html>
 
   function scalarRow(key, value) {
     const row = element("div", undefined, "field");
-    const rendered = typeof value === "string" && /^https:\/\//.test(value)
-      ? link(value)
-      : element("span", text(value));
+    let rendered;
+    if (key === "occupancy_percent" && Number.isFinite(Number(value))) {
+      rendered = element("div");
+      const gauge = document.createElement("progress");
+      gauge.max = 100; gauge.value = Number(value);
+      rendered.append(element("span", `${value}%`), gauge);
+    } else {
+      rendered = typeof value === "string" && /^https:\/\//.test(value)
+        ? link(value)
+        : element("span", text(value));
+    }
     row.append(element("span", friendly(key)), rendered);
     return row;
   }
@@ -138,6 +149,13 @@ _CAMPUS_WIDGET_HTML = r"""<!doctype html>
       values.forEach(value => tags.append(element("span", text(value), "tag")));
       return tags;
     }
+    const timed = values.every(value => value && typeof value === "object" && !Array.isArray(value)
+      && ["timestamp", "starts_at", "start_date", "date_time"].some(key => value[key]));
+    if (timed) {
+      const timeline = element("div", undefined, "timeline");
+      values.forEach(value => timeline.append(renderObject(value, true)));
+      return timeline;
+    }
     const grid = element("div", undefined, "grid");
     values.forEach(value => grid.append(
       value && typeof value === "object" && !Array.isArray(value)
@@ -163,6 +181,12 @@ _CAMPUS_WIDGET_HTML = r"""<!doctype html>
     if (!output) return replace(element("p", "No campus data returned.", "muted"));
     if (output.error) return replace(element("p", errorMessage(output), "error"));
     replace(renderValue(output.data ?? output));
+    if (output.source_service || output.retrieved_at) {
+      const footer = element("p", undefined, "muted source");
+      if (output.source_service) footer.append(element("span", friendly(output.source_service)));
+      if (output.retrieved_at) footer.append(element("span", ` · ${output.retrieved_at}`));
+      app.append(footer);
+    }
   }
 
   function request(method, params) {

@@ -17,7 +17,7 @@ def require_identity(token: AccessToken | None, required_scope: str) -> Identity
     if token is None or not token.subject:
         raise PluginError(
             "not_authorized",
-            "Sign in to use private Alma tools.",
+            "Sign in to use private University services.",
             {"oauth_error": "invalid_token"},
         )
     if required_scope not in token.scopes:

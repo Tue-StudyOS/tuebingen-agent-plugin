@@ -7,6 +7,7 @@ _LIMITED_PATHS = {
     "/authorize",
     "/connect/alma",
     "/disconnect/alma",
+    "/mcp",
     "/oauth/alma",
     "/oauth/university",
     "/register",

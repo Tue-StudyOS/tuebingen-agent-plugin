@@ -42,8 +42,10 @@ from tuebingen_plugin.service_login import (
     OAuthServiceConnector,
     authenticate_login,
 )
+from tuebingen_plugin.session_safety import with_same_origin_redirects
 from tuebingen_plugin.session_store import EncryptedSQLiteSessionStore
 from tuebingen_plugin.sessions import AlmaSessionRegistry
+from tuebingen_plugin.url_safety import ILIAS_ORIGIN
 
 
 def create_app(
@@ -57,7 +59,8 @@ def create_app(
 ) -> ASGIApp:
     config = settings or Settings()  # type: ignore[call-arg]
     alma_factory = alma_client_factory or cast(ClientFactory, AlmaClient)
-    ilias_factory = ilias_client_factory or cast(Callable[[], object], IliasClient)
+    raw_ilias_factory = ilias_client_factory or cast(Callable[[], object], IliasClient)
+    ilias_factory = with_same_origin_redirects(raw_ilias_factory, origin=ILIAS_ORIGIN)
     moodle_factory = moodle_client_factory or cast(Callable[[], object], MoodleClient)
     encryption_key = config.state_key
     if config.state_database_path is not None:

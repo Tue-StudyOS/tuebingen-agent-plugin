@@ -14,12 +14,17 @@ from tuebingen_plugin.read_service import (
     tool_meta,
 )
 from tuebingen_plugin.sessions import AlmaSessionRegistry
+from tuebingen_plugin.url_safety import require_ilias_target
 
 ILIAS_TOOL_NAMES = (
+    "ilias_root",
     "ilias_memberships",
     "ilias_tasks",
     "ilias_assignment_deadlines",
     "ilias_content",
+    "ilias_forum_topics",
+    "ilias_exercise_assignments",
+    "ilias_course_assignments",
 )
 _SCOPE = "ilias:read"
 _DEFAULT_BASE_URL = AnyHttpUrl("https://plugin.example")
@@ -28,6 +33,8 @@ Target = Annotated[str, Field(min_length=1, max_length=2048)]
 
 
 class IliasReadClient(Protocol):
+    def fetch_root_page(self) -> object: ...
+
     def fetch_membership_overview(self) -> object: ...
 
     def fetch_task_overview(self) -> object: ...
@@ -37,6 +44,12 @@ class IliasReadClient(Protocol):
     ) -> object: ...
 
     def fetch_content_page(self, target: str) -> object: ...
+
+    def fetch_forum_topics(self, target: str) -> object: ...
+
+    def fetch_exercise_assignments(self, target: str) -> object: ...
+
+    def fetch_course_assignments(self, target: str) -> object: ...
 
 
 def register_ilias_tools(
@@ -53,6 +66,13 @@ def register_ilias_tools(
         token_provider=token_provider,
         public_base_url=public_base_url,
     )
+
+    @server.tool(name="ilias_root", annotations=READ_ONLY, meta=tool_meta(_SCOPE))
+    async def root() -> CallToolResult:
+        """Read the linked ILIAS dashboard navigation."""
+        return await service.call(
+            lambda value: cast(IliasReadClient, value).fetch_root_page()
+        )
 
     @server.tool(name="ilias_memberships", annotations=READ_ONLY, meta=tool_meta(_SCOPE))
     async def memberships() -> CallToolResult:
@@ -86,6 +106,43 @@ def register_ilias_tools(
     @server.tool(name="ilias_content", annotations=READ_ONLY, meta=tool_meta(_SCOPE))
     async def content(target: Target) -> CallToolResult:
         """Read one explicitly selected ILIAS course or content page."""
+        safe_target = require_ilias_target(target)
         return await service.call(
-            lambda value: cast(IliasReadClient, value).fetch_content_page(target)
+            lambda value: cast(IliasReadClient, value).fetch_content_page(safe_target)
         )
+
+    async def targeted(target: Target, operation: str) -> CallToolResult:
+        safe_target = require_ilias_target(target)
+
+        def load(value: object) -> object:
+            client = cast(IliasReadClient, value)
+            if operation == "forum":
+                return client.fetch_forum_topics(safe_target)
+            if operation == "exercise":
+                return client.fetch_exercise_assignments(safe_target)
+            return client.fetch_course_assignments(safe_target)
+
+        return await service.call(load)
+
+    @server.tool(name="ilias_forum_topics", annotations=READ_ONLY, meta=tool_meta(_SCOPE))
+    async def forum_topics(target: Target) -> CallToolResult:
+        """Read forum topics from one explicitly selected ILIAS course."""
+        return await targeted(target, "forum")
+
+    @server.tool(
+        name="ilias_exercise_assignments",
+        annotations=READ_ONLY,
+        meta=tool_meta(_SCOPE),
+    )
+    async def exercise_assignments(target: Target) -> CallToolResult:
+        """Read exercise assignments from one explicitly selected ILIAS course."""
+        return await targeted(target, "exercise")
+
+    @server.tool(
+        name="ilias_course_assignments",
+        annotations=READ_ONLY,
+        meta=tool_meta(_SCOPE),
+    )
+    async def course_assignments(target: Target) -> CallToolResult:
+        """Read detailed assignments for one explicitly selected ILIAS course."""
+        return await targeted(target, "course")

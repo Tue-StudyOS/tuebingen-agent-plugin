@@ -27,14 +27,12 @@ def register_student_data_widget(server: MCPServer[Any], settings: Settings) -> 
         meta={
             "ui": {
                 "prefersBorder": True,
-                "domain": origin,
                 "csp": {"connectDomains": [origin], "resourceDomains": []},
             },
             "openai/widgetDescription": (
                 "University of Tuebingen account, study data, and official documents."
             ),
             "openai/widgetPrefersBorder": True,
-            "openai/widgetDomain": origin,
             "openai/widgetCSP": {
                 "connect_domains": [origin],
                 "resource_domains": [],
@@ -75,6 +73,8 @@ _WIDGET_HTML = r"""<!doctype html>
     th, td { padding: 7px 5px; border-bottom: 1px solid color-mix(in srgb, CanvasText 12%, transparent); text-align: left; vertical-align: top; }
     th { font-weight: 600; }
     .scroll { overflow-x: auto; }
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, #16a34a 18%, Canvas); }
+    .source { margin-top: 14px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, CanvasText 12%, transparent); }
     ul { padding-left: 20px; }
   </style>
 </head>
@@ -207,7 +207,9 @@ _WIDGET_HTML = r"""<!doctype html>
       rows.forEach(value => list.append(element("li", display(value))));
       return list;
     }
-    const keys = [...new Set(rows.flatMap(row => Object.keys(row)))].slice(0, 8);
+    const available = [...new Set(rows.flatMap(row => Object.keys(row)))];
+    const preferred = ["status", "title", "number", "grade", "cp", "release_date", "starts_at", "ends_at", "room_details"];
+    const keys = [...preferred.filter(key => available.includes(key)), ...available.filter(key => !preferred.includes(key))].slice(0, 9);
     const wrap = element("div", undefined, "scroll");
     const table = document.createElement("table");
     const head = document.createElement("tr");
@@ -216,7 +218,14 @@ _WIDGET_HTML = r"""<!doctype html>
     const tbody = document.createElement("tbody");
     for (const row of rows) {
       const tr = document.createElement("tr");
-      keys.forEach(key => tr.append(element("td", display(row[key]))));
+      keys.forEach(key => {
+        const cell = document.createElement("td");
+        const value = row[key];
+        if (key === "status") cell.append(element("span", display(value), "badge"));
+        else if (value && typeof value === "object") cell.append(renderValue(value));
+        else cell.textContent = display(value);
+        tr.append(cell);
+      });
       tbody.append(tr);
     }
     table.append(tbody); wrap.append(table); return wrap;
@@ -237,6 +246,12 @@ _WIDGET_HTML = r"""<!doctype html>
     if (Object.hasOwn(output, "connected")) return renderConnection(output, metadata);
     const data = output.data ?? output;
     replace(...(data && typeof data === "object" && !Array.isArray(data) ? renderObject(data) : [renderValue(data)]));
+    if (output.source_service || output.retrieved_at) {
+      const footer = element("p", undefined, "muted source");
+      if (output.source_service) footer.append(element("span", friendly(output.source_service)));
+      if (output.retrieved_at) footer.append(element("span", ` · ${output.retrieved_at}`));
+      app.append(footer);
+    }
   }
 
   window.addEventListener("message", event => {

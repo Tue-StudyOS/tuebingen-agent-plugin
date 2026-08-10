@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 from tuebingen_plugin.campus_tools import CAMPUS_TOOL_NAMES, register_campus_tools
 from tuebingen_plugin.campus_ui import CAMPUS_WIDGET_URI
@@ -209,3 +210,19 @@ async def test_room_availability_forwards_timezone(server: MCPServer) -> None:
             "available": True,
         }
     ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "path",
+    [
+        "https://example.com/private",
+        "//169.254.169.254/latest/meta-data",
+        "http://127.0.0.1/admin",
+    ],
+)
+async def test_building_detail_rejects_cross_origin_paths(
+    server: MCPServer, path: str
+) -> None:
+    with pytest.raises(ToolError, match="relative building path"):
+        await server.call_tool("public_building", {"path": path})

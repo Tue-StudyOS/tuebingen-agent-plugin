@@ -13,6 +13,7 @@ from tue_api_wrapper.config import AlmaLoginError  # type: ignore[import-untyped
 from tuebingen_plugin.auth import require_identity
 from tuebingen_plugin.errors import PluginError
 from tuebingen_plugin.oauth_challenge import build_oauth_challenge, oauth_error_meta
+from tuebingen_plugin.output_safety import safe_connected_data
 from tuebingen_plugin.serialization import response_envelope
 from tuebingen_plugin.sessions import AlmaSessionRegistry
 from tuebingen_plugin.ui import WIDGET_URI
@@ -60,7 +61,7 @@ class ConnectedReadService:
             client = self._sessions.get(subject)
             data = await anyio.to_thread.run_sync(operation, client)
             self._sessions.refresh(subject)
-            return _success(response_envelope(self._name, data))
+            return _success(response_envelope(self._name, safe_connected_data(data)))
         except AlmaLoginError:
             if subject is not None:
                 self._sessions.disconnect(subject)

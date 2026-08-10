@@ -22,6 +22,7 @@ from tue_api_wrapper.config import AlmaLoginError  # type: ignore[import-untyped
 
 from tuebingen_plugin.alma_constants import ALMA_TOOL_NAMES as ALMA_TOOL_NAMES
 from tuebingen_plugin.alma_documents import AlmaDocumentService, WrapperAlmaDocuments
+from tuebingen_plugin.alma_extended_tools import register_extended_alma_tools
 from tuebingen_plugin.auth import require_identity
 from tuebingen_plugin.config import Settings
 from tuebingen_plugin.connection_intents import ConnectionIntentRegistry
@@ -63,6 +64,10 @@ class AlmaReadClient(Protocol):
 
     def download_document_by_id(self, doc_id: str) -> object: ...
 
+    def fetch_course_catalog(self) -> object: ...
+
+    def fetch_study_planner(self) -> object: ...
+
 
 def register_alma_tools(
     server: MCPServer[Any],
@@ -93,6 +98,14 @@ def register_alma_tools(
             ) from error
         sessions.refresh(subject)
         return result
+
+    register_extended_alma_tools(
+        server,
+        client_call=cast(Any, client_call),
+        oauth_challenge=oauth_challenge,
+        meta=_OAUTH,
+        annotations=_READ_ONLY,
+    )
 
     @server.tool(name="alma_connection_status", annotations=_READ_ONLY, meta=_OAUTH)
     async def connection_status() -> CallToolResult:

@@ -7,4 +7,6 @@ ALMA_TOOL_NAMES = (
     "alma_enrolments",
     "alma_list_documents",
     "alma_get_document",
+    "alma_course_catalog",
+    "alma_study_planner",
 )

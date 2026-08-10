@@ -91,6 +91,44 @@ def test_oauth_endpoints_reject_oversized_request_body() -> None:
     assert response.json() == {"error": "request_too_large"}
 
 
+def test_mcp_rejects_oversized_request_body_before_protocol_parsing() -> None:
+    app = create_app(_settings(), public_client_factory=_PublicClient)
+
+    with TestClient(app, base_url="https://plugin.example") as client:
+        response = client.post(
+            "/mcp",
+            content=b"x" * (64 * 1024 + 1),
+            headers={
+                "Accept": "application/json, text/event-stream",
+                "Content-Type": "application/json",
+            },
+        )
+
+    assert response.status_code == 413
+    assert response.json() == {"error": "request_too_large"}
+
+
+def test_mcp_rejects_chunked_oversized_request_body() -> None:
+    app = create_app(_settings(), public_client_factory=_PublicClient)
+
+    def chunks() -> Any:
+        yield b"x" * (32 * 1024)
+        yield b"y" * (32 * 1024 + 1)
+
+    with TestClient(app, base_url="https://plugin.example") as client:
+        response = client.post(
+            "/mcp",
+            content=chunks(),
+            headers={
+                "Accept": "application/json, text/event-stream",
+                "Content-Type": "application/json",
+            },
+        )
+
+    assert response.status_code == 413
+    assert response.json() == {"error": "request_too_large"}
+
+
 def test_stateless_mcp_rejects_long_lived_get_transport() -> None:
     app = create_app(_settings(), public_client_factory=_PublicClient)
 

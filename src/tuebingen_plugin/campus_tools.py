@@ -15,6 +15,7 @@ from tuebingen_plugin.public_client import (
     public_call,
 )
 from tuebingen_plugin.serialization import response_envelope, serialize
+from tuebingen_plugin.url_safety import require_university_building_path
 
 CAMPUS_TOOL_NAMES = (
     "public_canteen",
@@ -101,8 +102,9 @@ def register_campus_tools(
         structured_output=True,
     )
     async def building(path: str) -> dict[str, Any]:
+        safe_path = require_university_building_path(path)
         data = await public_call(
-            factory, lambda client: client.campus.building_detail(path)
+            factory, lambda client: client.campus.building_detail(safe_path)
         )
         return response_envelope("campus_public", data)
 

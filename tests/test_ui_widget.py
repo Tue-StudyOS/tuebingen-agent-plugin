@@ -13,7 +13,7 @@ from tuebingen_plugin.ui import register_student_data_widget, widget_html
 
 
 @pytest.mark.asyncio
-async def test_alma_widget_resource_is_scoped_to_connector_origin() -> None:
+async def test_alma_widget_uses_host_sandbox_with_scoped_network_access() -> None:
     server = MCPServer("test")
     settings = Settings(
         public_base_url="https://plugin.example",
@@ -28,7 +28,6 @@ async def test_alma_widget_resource_is_scoped_to_connector_origin() -> None:
     assert widget.meta == {
         "ui": {
             "prefersBorder": True,
-            "domain": "https://plugin.example",
             "csp": {
                 "connectDomains": ["https://plugin.example"],
                 "resourceDomains": [],
@@ -38,7 +37,6 @@ async def test_alma_widget_resource_is_scoped_to_connector_origin() -> None:
             "University of Tuebingen account, study data, and official documents."
         ),
         "openai/widgetPrefersBorder": True,
-        "openai/widgetDomain": "https://plugin.example",
         "openai/widgetCSP": {
             "connect_domains": ["https://plugin.example"],
             "resource_domains": [],
@@ -116,7 +114,7 @@ def test_widget_renders_structured_oauth_error_message() -> None:
         "ok": False,
         "error": {
             "code": "not_authorized",
-            "message": "Sign in to use private Alma tools.",
+            "message": "Sign in to use private University services.",
             "oauth_error": "invalid_token",
         },
     }
@@ -151,4 +149,119 @@ const collectText = node => [node.textContent, ...node.children.map(collectText)
         check=True,
     )
 
-    assert result.stdout.strip() == "Sign in to use private Alma tools."
+    assert result.stdout.strip() == "Sign in to use private University services."
+
+
+def test_widget_preserves_exam_status_and_recursively_renders_nested_cells() -> None:
+    script = widget_html().split('<script type="module">', 1)[1].split("</script>", 1)[0]
+    payload = {
+        "source_service": "alma",
+        "data": {
+            "exams": [
+                {
+                    "level": 1,
+                    "kind": "module",
+                    "title": "AI for Scientific Discovery",
+                    "number": "INF4242",
+                    "attempt": 1,
+                    "grade": "1.7",
+                    "cp": "6.0",
+                    "malus": None,
+                    "status": "Passed",
+                    "release_date": "2026-08-10",
+                }
+            ],
+            "events": [
+                {
+                    "title": "Machine Learning",
+                    "starts_at": "2026-08-10T10:00:00+02:00",
+                    "room_details": {"name": "Room A", "building": "Sand 14"},
+                }
+            ],
+        },
+    }
+    harness = f"""
+class Element {{
+  constructor(tag) {{
+    this.tag = tag; this.children = []; this.textContent = ""; this.className = "";
+  }}
+  append(...nodes) {{ this.children.push(...nodes); }}
+  replaceChildren(...nodes) {{ this.children = nodes; }}
+  addEventListener() {{}}
+}}
+const rootElement = new Element("div");
+globalThis.document = {{
+  getElementById: () => rootElement,
+  createElement: tag => new Element(tag),
+}};
+globalThis.window = {{
+  openai: {{toolOutput: {json.dumps(payload)}, toolResponseMetadata: {{}}}},
+  parent: {{postMessage() {{}}}},
+  addEventListener() {{}},
+}};
+const collectText = node => [node.textContent, ...node.children.map(collectText)]
+  .filter(Boolean).join(" ");
+"""
+    node = shutil.which("node")
+    assert node is not None
+    result = subprocess.run(  # noqa: S603 - executes the repository's own widget
+        [node, "-"],
+        input=f"{harness}\n{script}\nconsole.log(collectText(rootElement));",
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+
+    rendered = result.stdout.strip()
+    assert "Status" in rendered
+    assert "Passed" in rendered
+    assert "Room A" in rendered
+    assert "Sand 14" in rendered
+    assert "[object Object]" not in rendered
+
+
+def test_widget_marks_status_and_shows_source_metadata() -> None:
+    script = widget_html().split('<script type="module">', 1)[1].split("</script>", 1)[0]
+    payload = {
+        "source_service": "alma",
+        "retrieved_at": "2026-08-10T11:00:00Z",
+        "data": {"exams": [{"title": "Robotics", "status": "Passed"}]},
+    }
+    harness = f"""
+class Element {{
+  constructor(tag) {{
+    this.tag = tag; this.children = []; this.textContent = ""; this.className = "";
+  }}
+  append(...nodes) {{ this.children.push(...nodes); }}
+  replaceChildren(...nodes) {{ this.children = nodes; }}
+  addEventListener() {{}}
+}}
+const rootElement = new Element("div");
+globalThis.document = {{
+  getElementById: () => rootElement,
+  createElement: tag => new Element(tag),
+}};
+globalThis.window = {{
+  openai: {{toolOutput: {json.dumps(payload)}, toolResponseMetadata: {{}}}},
+  parent: {{postMessage() {{}}}}, addEventListener() {{}},
+}};
+const nodes = node => [node, ...node.children.flatMap(nodes)];
+"""
+    node = shutil.which("node")
+    assert node is not None
+    result = subprocess.run(  # noqa: S603 - executes the repository's own widget
+        [node, "-"],
+        input=(
+            f"{harness}\n{script}\nconst all=nodes(rootElement);"
+            "console.log(JSON.stringify({classes:all.map(n=>n.className),"
+            "text:all.map(n=>n.textContent).filter(Boolean).join(' ')}));"
+        ),
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    rendered = json.loads(result.stdout)
+
+    assert "badge" in rendered["classes"]
+    assert "Alma" in rendered["text"]
+    assert "2026-08-10T11:00:00Z" in rendered["text"]

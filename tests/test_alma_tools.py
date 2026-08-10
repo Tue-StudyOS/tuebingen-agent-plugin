@@ -84,9 +84,7 @@ class _Documents:
 
 
 def _settings() -> Settings:
-    return Settings(
-        public_base_url="https://plugin.example",
-    )
+    return Settings(public_base_url="https://plugin.example")
 
 
 def _token(scopes: list[str] | None = None) -> AccessToken:
@@ -254,6 +252,7 @@ async def test_private_tool_returns_typed_connection_error(
     assert result.is_error is True
     assert result.structured_content is not None
     assert result.structured_content["error"]["code"] == "connection_required"
+    assert result.meta is not None and "mcp/www_authenticate" in result.meta
 
 
 @pytest.mark.asyncio
@@ -296,4 +295,5 @@ async def test_expired_upstream_login_invalidates_linked_session() -> None:
     assert result.is_error is True
     assert result.structured_content is not None
     assert result.structured_content["error"]["code"] == "session_expired"
+    assert result.meta is not None and "mcp/www_authenticate" in result.meta
     assert sessions.status("auth0|student") == {"connected": False}

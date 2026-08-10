@@ -17,7 +17,13 @@ def oauth_error_meta(
     error: PluginError, *, oauth_challenge: str
 ) -> dict[str, list[str]] | None:
     oauth_error = error.details.get("oauth_error")
-    if error.code != "not_authorized" or not isinstance(oauth_error, str):
+    if error.code in {"connection_required", "session_expired"}:
+        oauth_error = "invalid_token"
+    if error.code not in {
+        "not_authorized",
+        "connection_required",
+        "session_expired",
+    } or not isinstance(oauth_error, str):
         return None
 
     challenge = (

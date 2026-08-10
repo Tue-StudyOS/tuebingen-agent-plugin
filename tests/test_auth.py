@@ -34,3 +34,10 @@ def test_require_identity_enforces_scope() -> None:
     with pytest.raises(PluginError, match="alma:read") as error:
         require_identity(token, "alma:read")
     assert error.value.code == "not_authorized"
+
+
+def test_require_identity_uses_service_neutral_login_message() -> None:
+    with pytest.raises(PluginError) as error:
+        require_identity(None, "ilias:read")
+
+    assert error.value.message == "Sign in to use private University services."
