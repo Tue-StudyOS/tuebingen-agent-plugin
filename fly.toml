@@ -7,9 +7,9 @@ primary_region = "fra"
 [env]
   PORT = "8080"
   PUBLIC_BASE_URL = "https://tuebingen-agent-plugin.fly.dev"
-  AUTH0_AUDIENCE = "https://tuebingen-agent-plugin.fly.dev/mcp"
   ALLOWED_HOSTS = "tuebingen-agent-plugin.fly.dev"
   ALLOWED_ORIGINS = "https://tuebingen-agent-plugin.fly.dev"
+  SERVICE_STATE_DATABASE_PATH = "/data/plugin-state.sqlite3"
 
 [http_service]
   internal_port = 8080
@@ -30,3 +30,7 @@ primary_region = "fra"
   memory = "512mb"
   cpu_kind = "shared"
   cpus = 1
+
+[mounts]
+  source = "plugin_state"
+  destination = "/data"

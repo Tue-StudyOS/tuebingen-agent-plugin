@@ -6,9 +6,14 @@ Anonymous tools query already-public University of Tuebingen services through `t
 
 ## Linked Alma requests
 
-Auth0 identifies the plugin user. A separate TLS browser form submits Alma credentials directly to the hosted service. The service creates an authenticated Alma cookie session, validates the account, and discards the submitted password. The OAuth token never contains Alma credentials or cookies.
+The project-owned OAuth service authorizes the agent without creating a plugin profile.
+Its Alma login page submits credentials over TLS directly to the hosted service. Credential
+values are never MCP tool arguments, model-visible output, or deployment configuration. The
+service creates an authenticated Alma cookie session, validates the account, and discards
+the submitted password. OAuth tokens never contain Alma credentials or cookies. Academic
+data and later session controls can render in the isolated inline MCP Apps component.
 
-The service retains only the authenticated cookie jar for up to eight hours. When persistence is enabled, the jar is AES-GCM encrypted before SQLite storage and addressed by a keyed hash of the Auth0 subject. The encryption key remains a deployment secret and is never written to the database. The record is removed on disconnect or expiry; password values are never stored.
+The service retains the authenticated cookie jar for up to eight hours. When persistence is enabled, cookie jars and OAuth metadata are AES-GCM encrypted before SQLite storage. OAuth codes and tokens are indexed by keyed hashes rather than stored raw. The encryption key remains a deployment secret and is never written to the database. Records are removed on disconnect, expiry, token use, rotation, or revocation; password values are never stored.
 
 Private tool results return only to the authenticated MCP caller. PDF contents are retrieved only after an explicit document request. Upstream signed URLs are not returned.
 
@@ -18,4 +23,8 @@ Credentials, OAuth tokens, Alma cookies, portal HTML, signed URLs, document cont
 
 ## User controls
 
-Use the disconnect link returned by `alma_connection_status` to remove both active and persisted session state. Rotating the session encryption key makes existing records inaccessible and requires every user to relink. For security or privacy concerns, use the private reporting channel in [SECURITY.md](SECURITY.md).
+Use the inline disconnect action or the fallback link returned by
+`alma_connection_status` to remove both active and persisted session state. Rotating the
+session encryption key makes existing records inaccessible and requires every user to
+relink. For security or privacy concerns, use the private reporting channel in
+[SECURITY.md](SECURITY.md).

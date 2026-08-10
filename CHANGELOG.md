@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0 - 2026-08-10
+
+- Added an adaptive MCP Apps component for inline Alma linking and common student data.
+- Keeps university credential values out of MCP arguments and model-visible results while
+  preserving the one-time browser fallback.
+- Replaced the external Auth0 dependency with a project-owned OAuth 2.1 authorization-code
+  service using PKCE, dynamic client registration, refresh rotation, and revocation.
+- Uses the Alma login only to validate the account and establish an encrypted cookie session;
+  it creates no separate user profile and immediately discards the password.
+- Stores encrypted OAuth metadata and keyed hashes of opaque artifacts in the same optional
+  SQLite state database as upstream service sessions.
+- Applies host validation and bounded request bodies to all OAuth and credential endpoints.
+
 ## 0.2.0 - 2026-08-10
 
 - Added an optional encrypted SQLite store for restart-safe Alma cookie sessions.

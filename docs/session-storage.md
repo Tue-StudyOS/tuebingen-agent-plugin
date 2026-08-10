@@ -1,9 +1,9 @@
-# Encrypted Alma session storage
+# Encrypted service and OAuth state
 
-v0.2 can preserve linked Alma sessions across process restarts without retaining a university password. Persistence is enabled only when both operator variables are present:
+The service can preserve OAuth authorization state and linked Alma sessions across process restarts without retaining a university password. Persistence is enabled only when both operator variables are present:
 
-- `ALMA_SESSION_DATABASE_PATH`: a file on a writable persistent volume;
-- `ALMA_SESSION_ENCRYPTION_KEY`: URL-safe base64 encoding of exactly 32 random bytes.
+- `SERVICE_STATE_DATABASE_PATH`: a file on a writable persistent volume;
+- `SERVICE_STATE_ENCRYPTION_KEY`: URL-safe base64 encoding of exactly 32 random bytes.
 
 Generate the key once and place it in the host's secret manager:
 
@@ -13,13 +13,16 @@ python -c 'import base64,secrets; print(base64.urlsafe_b64encode(secrets.token_b
 
 ## Stored data
 
-After successful Alma authentication, the service serializes only the `requests` cookie jar. It does not serialize the submitted username, password, OAuth bearer token, private tool result, portal HTML, or downloaded document.
+After successful Alma authentication, the service serializes only the `requests` cookie jar. It does not serialize the submitted username, password, raw OAuth code or token, private tool result, portal HTML, or downloaded document.
 
-The OAuth subject is converted into an HMAC-SHA256 lookup identifier. The cookie payload is protected with AES-GCM using a separately derived key and the lookup identifier as associated data. SQLite therefore contains a keyed identifier, authenticated ciphertext, and expiry timestamp. Tampered records fail closed.
+The OAuth subject and every opaque code or token are converted into HMAC-SHA256 lookup identifiers. Cookie and OAuth metadata payloads are protected with AES-GCM using separately derived keys and associated data. SQLite therefore contains keyed identifiers, authenticated ciphertext, and expiry timestamps. Tampered records fail closed.
 
 ## Lifecycle
 
 - A link creates or replaces one record for the OAuth subject.
+- OAuth client registrations and unexpired grants survive a single-instance restart.
+- Authorization codes are one-time; refresh exchanges rotate both token artifacts.
+- Revocation removes the access and refresh pair.
 - Successful private calls refresh any cookie changes without extending the fixed eight-hour deadline.
 - A process restart reconstructs a fresh `AlmaClient` from a still-valid cookie jar.
 - Alma login redirects invalidate and remove the record.
