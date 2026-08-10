@@ -14,11 +14,13 @@ def derive_academic_progress(records: Iterable[object]) -> dict[str, Any]:
     """Sum only numeric credits backed by an explicit passed status."""
     total = Decimal(0)
     evidence: list[dict[str, Any]] = []
+    serialized_records: list[dict[str, Any]] = []
     seen: set[str] = set()
     for record in records:
         payload = serialize(record)
         if not isinstance(payload, dict):
             continue
+        serialized_records.append(payload)
         status = payload.get("status")
         credits = payload.get("cp")
         if not isinstance(status, str) or status.strip().casefold() not in _PASSED:
@@ -32,13 +34,15 @@ def derive_academic_progress(records: Iterable[object]) -> dict[str, Any]:
         seen.add(key)
         total += parsed
         evidence.append(payload)
-    earned: int | float = int(total) if total == total.to_integral() else float(total)
+    verified: int | float = int(total) if total == total.to_integral() else float(total)
     return {
-        "earned_credits": earned,
+        "earned_credits": verified if evidence else None,
+        "verified_passed_credits": verified,
         "enrolled_credits": None,
         "planned_credits": None,
         "derived_from": "alma_exam_overview",
         "evidence": evidence,
+        "records": serialized_records,
     }
 
 

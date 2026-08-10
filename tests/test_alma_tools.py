@@ -23,12 +23,6 @@ class _Exam:
 
 
 @dataclass(frozen=True)
-class _Document:
-    label: str
-    trigger_name: str
-
-
-@dataclass(frozen=True)
 class _Downloaded:
     source_url: str
     final_url: str
@@ -58,17 +52,32 @@ class _Client:
     def fetch_enrollment_page(self, *, term: str | None = None) -> dict[str, Any]:
         return {"selected_term": term, "entries": [{"title": "Robotics"}]}
 
-    def list_studyservice_reports(self) -> tuple[_Document, ...]:
-        return (_Document("Transcript of records", "tor-1"),)
 
-    def list_enrollment_reports(self) -> tuple[_Document, ...]:
-        return (_Document("Enrolments", "enrol-1"),)
+class _Documents:
+    def list_documents(self, client: object) -> list[dict[str, object]]:
+        return [
+            {
+                "document_id": "exam:exam-tor",
+                "kind": "exam",
+                "label": "Transcript of records",
+            },
+            {
+                "document_id": "studyservice:study-cert",
+                "kind": "studyservice",
+                "label": "Enrollment certificate",
+            },
+            {
+                "document_id": "enrolment:enrol-list",
+                "kind": "enrolment",
+                "label": "Enrolments",
+            },
+        ]
 
-    def download_document_by_id(self, doc_id: str) -> _Downloaded:
+    def download(self, client: object, document_id: str) -> _Downloaded:
         return _Downloaded(
             source_url="https://signed.example/source",
             final_url="https://signed.example/final",
-            filename=f"{doc_id}.pdf",
+            filename=f"{document_id}.pdf",
             content_type="application/pdf",
             data=b"%PDF-test",
         )
@@ -99,6 +108,7 @@ def components() -> tuple[MCPServer, AlmaSessionRegistry, ConnectionIntentRegist
         settings=_settings(),
         sessions=sessions,
         intents=intents,
+        documents=_Documents(),
         token_provider=_token,
     )
     return server, sessions, intents
@@ -179,7 +189,13 @@ async def test_connection_status_prompts_for_browser_link(
             {"term": "Summer 2026"},
             lambda data: data["selected_term"] == "Summer 2026",
         ),
-        ("alma_list_documents", {}, lambda data: len(data) == 2),
+        (
+            "alma_list_documents",
+            {},
+            lambda data: (
+                [item["kind"] for item in data] == ["exam", "studyservice", "enrolment"]
+            ),
+        ),
         ("alma_academic_progress", {}, lambda data: data["earned_credits"] == 6),
     ],
 )
@@ -207,11 +223,19 @@ async def test_document_fetch_returns_blob_without_signed_urls(
     server, sessions, _ = components
     sessions.put("auth0|student", _Client())
 
-    result = await server.call_tool("alma_get_document", {"document_id": "tor-1"})
+    listed = await server.call_tool("alma_list_documents", {})
+    assert listed.structured_content is not None
+    transcript = listed.structured_content["data"][0]
+
+    result = await server.call_tool(
+        "alma_get_document", {"document_id": transcript["document_id"]}
+    )
 
     assert result.is_error is False
     assert result.structured_content is not None
-    assert result.structured_content["filename"] == "tor-1.pdf"
+    assert result.structured_content["filename"].endswith(".pdf")
+    assert transcript["label"] == "Transcript of records"
+    assert transcript["kind"] == "exam"
     assert "source_url" not in result.structured_content
     assert "final_url" not in result.structured_content
     resource = result.content[-1]

@@ -21,6 +21,7 @@ from pydantic import Field
 from tue_api_wrapper.config import AlmaLoginError  # type: ignore[import-untyped]
 
 from tuebingen_plugin.alma_constants import ALMA_TOOL_NAMES as ALMA_TOOL_NAMES
+from tuebingen_plugin.alma_documents import AlmaDocumentService, WrapperAlmaDocuments
 from tuebingen_plugin.auth import require_identity
 from tuebingen_plugin.config import Settings
 from tuebingen_plugin.connection_intents import ConnectionIntentRegistry
@@ -69,10 +70,12 @@ def register_alma_tools(
     settings: Settings,
     sessions: AlmaSessionRegistry,
     intents: ConnectionIntentRegistry,
+    documents: AlmaDocumentService | None = None,
     token_provider: TokenProvider = get_access_token,
 ) -> None:
     origin = str(settings.public_base_url).rstrip("/")
     oauth_challenge = build_oauth_challenge(settings.public_base_url, "alma:read")
+    document_service = documents or WrapperAlmaDocuments()
     register_student_data_widget(server, settings)
 
     def resolve() -> tuple[str, AlmaReadClient]:
@@ -179,7 +182,7 @@ def register_alma_tools(
 
         async def load() -> object:
             def collect(client: AlmaReadClient) -> list[dict[str, object]]:
-                return _document_list(client)
+                return document_service.list_documents(client)
 
             return await client_call(collect)
 
@@ -190,7 +193,7 @@ def register_alma_tools(
         """Fetch one explicitly selected Alma report as a PDF resource."""
         try:
             downloaded = await client_call(
-                lambda client: client.download_document_by_id(document_id)
+                lambda client: document_service.download(client, document_id)
             )
             data = _field(downloaded, "data")
             if not isinstance(data, bytes):
@@ -258,29 +261,6 @@ def _failure(error: PluginError, *, oauth_challenge: str) -> CallToolResult:
         is_error=True,
         _meta=oauth_error_meta(error, oauth_challenge=oauth_challenge),
     )
-
-
-def _document_list(client: AlmaReadClient) -> list[dict[str, object]]:
-    documents: list[dict[str, object]] = []
-    seen: set[str] = set()
-    for kind, records in (
-        ("studyservice", client.list_studyservice_reports()),
-        ("enrolment", client.list_enrollment_reports()),
-    ):
-        serialized = serialize(records)
-        if not isinstance(serialized, list):
-            continue
-        for record in serialized:
-            if not isinstance(record, dict):
-                continue
-            document_id = record.get("trigger_name")
-            if not isinstance(document_id, str) or document_id in seen:
-                continue
-            seen.add(document_id)
-            documents.append(
-                {"document_id": document_id, "kind": kind, "label": record.get("label")}
-            )
-    return documents
 
 
 def _url(settings: Settings, path: str, state: str) -> str:

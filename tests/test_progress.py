@@ -43,3 +43,28 @@ def test_progress_deduplicates_identical_evidence_and_never_uses_title() -> None
     assert result["evidence"] == [
         {"title": "Module", "status": "passed", "cp": "6.0", "grade": None}
     ]
+
+
+def test_progress_preserves_ambiguous_account_totals_without_reporting_zero() -> None:
+    result = derive_academic_progress(
+        [
+            _Exam(
+                "Zählkonto M.Sc. Informatik / Computer Science",
+                "PV",
+                "9.0",
+                "1.86",
+            )
+        ]
+    )
+
+    assert result["earned_credits"] is None
+    assert result["verified_passed_credits"] == 0
+    assert result["evidence"] == []
+    assert result["records"] == [
+        {
+            "title": "Zählkonto M.Sc. Informatik / Computer Science",
+            "status": "PV",
+            "cp": "9.0",
+            "grade": "1.86",
+        }
+    ]
