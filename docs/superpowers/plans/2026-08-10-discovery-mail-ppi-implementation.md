@@ -106,11 +106,15 @@ Commit `feat(package): support isolated discovery sessions`, then `chore(release
 
 ```python
 assert set(SUPPORTED_SCOPES) == {
-    "alma:read", "ilias:read", "moodle:read", "mail:read", "ppi:read"
+    "alma:read",
+    "ilias:read",
+    "moodle:read",
+    "mail:read",
+    "ppi:read",
 }
 assert "University password" in university_form
 assert "Separate PPI password" in ppi_form
-assert "name=\"ppi_password\"" in mixed_form
+assert 'name="ppi_password"' in mixed_form
 assert mail_sessions.status(subject)["connected"] is True
 assert alma_sessions.status(subject) == {"connected": False}
 ```
@@ -259,11 +263,11 @@ Commit: `feat(mail): add independent read-only connector`.
 
 **Interfaces:**
 - Produces tools `ppi_lecture_catalog`, `ppi_borrowed_lectures`, and `ppi_download_lecture` under `ppi:read`.
-- Enforces a 20 MiB protocol download ceiling and expected PDF content type.
+- Enforces a 20 MiB protocol download ceiling and PPI's observed ZIP archive contract.
 
 - [ ] **Step 1: Write failing PPI auth, projection, and download tests**
 
-Assert the OAuth page uses `ppi_username` and `ppi_password`, never University password copy, and creates only a PPI session. Assert catalogue/borrowed output omits source URLs and mutation flags, and selected downloads return an `EmbeddedResource` only for `application/pdf` within 20 MiB.
+Assert the OAuth page uses `ppi_username` and `ppi_password`, never University password copy, and creates only a PPI session. Assert catalogue/borrowed output omits source URLs and mutation flags, and selected downloads return an `EmbeddedResource` only for `application/zip` within 20 MiB.
 
 - [ ] **Step 2: Verify RED**
 
