@@ -108,3 +108,47 @@ globalThis.window = {
         "method": "ui/notifications/initialized",
         "params": {},
     }
+
+
+def test_widget_renders_structured_oauth_error_message() -> None:
+    script = widget_html().split('<script type="module">', 1)[1].split("</script>", 1)[0]
+    payload = {
+        "ok": False,
+        "error": {
+            "code": "not_authorized",
+            "message": "Sign in to use private Alma tools.",
+            "oauth_error": "invalid_token",
+        },
+    }
+    harness = f"""
+class Element {{
+  constructor(tag) {{ this.tag = tag; this.children = []; this.textContent = ""; }}
+  append(...nodes) {{ this.children.push(...nodes); }}
+  replaceChildren(...nodes) {{ this.children = nodes; }}
+  addEventListener() {{}}
+}}
+const rootElement = new Element("div");
+globalThis.document = {{
+  getElementById: () => rootElement,
+  createElement: tag => new Element(tag),
+}};
+globalThis.window = {{
+  openai: {{toolOutput: {json.dumps(payload)}, toolResponseMetadata: {{}}}},
+  parent: {{postMessage() {{}}}},
+  addEventListener() {{}},
+}};
+const collectText = node => [node.textContent, ...node.children.map(collectText)]
+  .filter(Boolean).join(" ");
+"""
+    node = shutil.which("node")
+    assert node is not None
+    program = f"{harness}\n{script}\nconsole.log(collectText(rootElement));"
+    result = subprocess.run(  # noqa: S603 - executes the repository's own widget
+        [node, "-"],
+        input=program,
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+
+    assert result.stdout.strip() == "Sign in to use private Alma tools."

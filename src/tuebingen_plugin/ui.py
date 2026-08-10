@@ -96,6 +96,13 @@ _WIDGET_HTML = r"""<!doctype html>
   const replace = (...nodes) => app.replaceChildren(...nodes);
   const friendly = (key) => key.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase());
   const display = value => value === null || value === undefined || value === "" ? "—" : String(value);
+  const errorMessage = output => {
+    if (typeof output.error === "string") return output.error_description ?? output.error;
+    if (output.error && typeof output.error === "object") {
+      return output.error.message ?? output.error.description ?? output.error.code ?? "Request failed.";
+    }
+    return output.error_description ?? "Request failed.";
+  };
 
   function resultMeta(metadata) {
     return metadata?.mcp_tool_result?._meta
@@ -226,7 +233,7 @@ _WIDGET_HTML = r"""<!doctype html>
   function render(output = latestOutput, metadata = latestMetadata) {
     latestOutput = output; latestMetadata = metadata;
     if (!output) return replace(element("p", "No data returned.", "muted"));
-    if (output.error) return replace(element("p", output.error_description ?? output.error, "error"));
+    if (output.error) return replace(element("p", errorMessage(output), "error"));
     if (Object.hasOwn(output, "connected")) return renderConnection(output, metadata);
     const data = output.data ?? output;
     replace(...(data && typeof data === "object" && !Array.isArray(data) ? renderObject(data) : [renderValue(data)]));
