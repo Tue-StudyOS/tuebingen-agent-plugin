@@ -22,9 +22,11 @@ The service retains each authenticated cookie jar for up to eight hours. When pe
 
 Private tool results return only to the authenticated MCP caller. PDF contents are retrieved only after an explicit document request. Upstream signed URLs are not returned. No room-booking commit tool exists in this release; future write actions require a separate confirmation and authorization design.
 
-The plugin returns bounded structured records rather than authenticated portal HTML. Raw HTML
-can contain unrelated personal data, hidden navigation state, and untrusted markup and is never
-model-visible output.
+The plugin returns bounded structured records rather than authenticated portal HTML.
+Connected-service records are recursively stripped of action URLs, credentials, cookies,
+hidden payloads, and session keys; known sensitive models such as Moodle course details use
+explicit safe fields. Raw HTML can contain unrelated personal data, hidden navigation state,
+and untrusted markup and is never returned.
 
 ## Logs
 

@@ -22,6 +22,14 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run ruff check .
       - run: uv run mypy src
-      - run: uv run pytest
+      - name: Validate plugin package contract
+        run: uv run pytest tests/test_plugin_package.py
+      - name: Validate bundled skills
+        run: for skill in skills/*; do uv run python scripts/validate_skill.py "$skill"; done
+      - name: Enforce module size
+        run: uv run python scripts/check_line_count.py
+      - name: Test runtime
+        run: uv run pytest --ignore=tests/test_plugin_package.py
+      - run: uv build
       - run: uv run pip-audit
       - run: docker build -t tuebingen-agent-plugin:test .

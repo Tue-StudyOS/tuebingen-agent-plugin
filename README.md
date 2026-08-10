@@ -13,15 +13,16 @@ The current implementation is a hosted-ready, single-container MCP and OAuth ser
 
 The implementation provides:
 
-- fourteen anonymous public tools for modules, lectures, events, canteens, buildings,
-  study-room discovery and availability, occupancy, and TIMMS recordings;
-- eight OAuth-scoped Alma tools for connection status, profile, timetable, progress, exams, enrolments, report listing, and explicit PDF retrieval;
-- four independently scoped ILIAS tools for memberships, tasks, assignment deadlines,
-  and explicitly selected content;
-- six independently scoped Moodle tools for the dashboard, calendar, courses, grades,
-  and notifications;
+- thirty-four anonymous public reads covering modules, lectures, events, talks,
+  canteens, buildings, rooms, occupancy, sports, directory entries, TIMMS, and
+  Praxisportal projects;
+- ten OAuth-scoped Alma tools for connection status, profile, timetable, progress,
+  exams, enrolments, planning, catalogue access, report listing, and explicit PDFs;
+- all eight read methods exposed by the pinned ILIAS client and all eight exposed by
+  the pinned Moodle client, each under an independent service scope;
 - a project-owned OAuth 2.1 authorization-code service with PKCE, dynamic client registration, refresh-token rotation, and revocation;
-- adaptive inline MCP Apps components for Alma linking and academic records, plus
+- adaptive inline MCP Apps components on every tool, with evidence tables, status
+  badges, recursive records, event timelines, occupancy gauges, source timestamps,
   canteen menus, buildings, study rooms, and availability;
 - isolated eight-hour upstream cookie sessions with optional encrypted SQLite persistence
   and no password persistence;
@@ -42,28 +43,24 @@ With persistence configured, cookie jars and OAuth metadata are encrypted with A
 
 ## Tool surface
 
-| Anonymous | Alma (`alma:read`) | ILIAS (`ilias:read`) | Moodle (`moodle:read`) |
-| --- | --- | --- | --- |
-| `public_search_modules` | `alma_connection_status` | `ilias_memberships` | `moodle_dashboard` |
-| `public_current_lectures` | `alma_profile` | `ilias_tasks` | `moodle_calendar` |
-| `public_events` | `alma_timetable` | `ilias_assignment_deadlines` | `moodle_courses` |
-| `public_canteens` | `alma_academic_progress` | `ilias_content` | `moodle_course` |
-| `public_canteen` | `alma_exams` |  | `moodle_grades` |
-| `public_buildings` | `alma_enrolments` |  | `moodle_notifications` |
-| `public_building` | `alma_list_documents` |  |  |
-| `public_room_resources` | `alma_get_document` |  |  |
-| `public_room_resource` |  |  |  |
-| `public_room_availability` |  |  |  |
-| `public_seat_availability` |  |  |  |
-| `public_timms_search` |  |  |  |
-| `public_timms_recording` |  |  |  |
-| `public_timms_browse` |  |  |  |
+- Alma public catalogue: module search, filters and safe-origin detail; current lectures.
+- Campus: events, canteens, buildings, seats, gym/KUF occupancy and fitness offers.
+- Rooms: resource discovery, scheduling rules, start/end intervals, date availability,
+  periods and calendars. These remain read-only and never create a booking.
+- Discovery: public directory, research talks, TIMMS search/tree/streams, and
+  Praxisportal filters, projects and subscription-type metadata.
+- `alma:read`: connection, profile, timetable, evidence-backed progress, exams,
+  enrolments, course catalogue, study planner and explicitly selected reports.
+- `ilias:read`: root navigation, memberships, tasks, deadlines, selected content,
+  forums, exercises and course assignments.
+- `moodle:read`: dashboard, calendar, courses, safe course detail, grades,
+  notifications, categories and messages.
 
-The plugin is intentionally a thin adapter. It returns the wrapper's structured records
-with source and retrieval time, preserving unfamiliar upstream fields rather than asking the
-plugin to interpret them. It does not expose raw authenticated HTML: portal pages contain
-hidden form state, navigation tokens, unrelated personal data, and untrusted markup, and are
-too large and unsafe to make model-visible. Small derived views remain evidence-bound.
+The plugin is intentionally a thin but security-enforcing adapter. It preserves safe
+structured wrapper records with source and retrieval time, while validating outbound targets
+and projecting models that include hidden form or mutation state onto explicit allowlists.
+It never exposes authenticated HTML, cookies, CSRF/session fields, signed report URLs, or
+untrusted markup. Small derived views remain evidence-bound.
 
 `alma_academic_progress` counts only numeric credits whose ALMA exam record has an explicit
 passed status. If no such rows are present, `earned_credits` is `null`,
@@ -122,12 +119,17 @@ uv run ruff format --check .
 uv run ruff check .
 uv run mypy src
 uv run pytest
+uv run python scripts/check_line_count.py
+for skill in skills/*; do uv run python scripts/validate_skill.py "$skill"; done
+uv build
 uv run pip-audit
 docker build -t tuebingen-agent-plugin:test .
 python /path/to/plugin-creator/scripts/validate_plugin.py .
 ```
 
-The automated suite uses synthetic clients at the upstream boundary. A release still requires a dedicated Alma test account to manually validate live profile, timetable, exam, enrolment, report, expiry, and disconnect behavior.
+The automated suite uses synthetic clients at the upstream boundary. A release still requires
+a dedicated test account to manually validate live Alma, ILIAS, Moodle, expiry, reconnect,
+report and disconnect behavior.
 
 ## Scope and roadmap
 

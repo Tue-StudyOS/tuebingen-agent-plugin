@@ -1,6 +1,6 @@
 {
   "name": "tuebingen-agent-plugin",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Read-only campus logistics and opt-in Alma, ILIAS, and Moodle workflows for the University of Tuebingen.",
   "author": {
     "name": "Tue-StudyOS",

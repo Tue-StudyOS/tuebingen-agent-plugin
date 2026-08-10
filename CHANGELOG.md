@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.0 - 2026-08-10
+
+- Restricts public building, Alma module-detail, and authenticated ILIAS fetch targets;
+  rejects cross-origin ILIAS and Alma redirects.
+- Recursively removes connected-service action URLs, credentials, cookies, hidden
+  payloads, and session keys from model-visible results.
+- Restores OAuth challenges when an upstream service session is missing or expires and
+  applies the request-body ceiling to the public MCP endpoint.
+- Expands wrapper coverage to 34 anonymous reads, 10 Alma reads, all eight ILIAS reads,
+  and all eight Moodle reads without adding writes or booking actions.
+- Adds recursive academic cells, pass-status badges, source timestamps, public timelines,
+  occupancy gauges, host-portable widget sandboxing, complete workflow-skill routing,
+  repository validators, and build gates.
+
 ## 0.5.0 - 2026-08-10
 
 - Adds public canteen detail, official building search and detail, study-room discovery,

@@ -5,6 +5,11 @@ from pathlib import Path
 
 import yaml
 
+from tuebingen_plugin.alma_constants import ALMA_TOOL_NAMES
+from tuebingen_plugin.ilias_tools import ILIAS_TOOL_NAMES
+from tuebingen_plugin.moodle_tools import MOODLE_TOOL_NAMES
+from tuebingen_plugin.public_tools import PUBLIC_TOOL_NAMES
+
 ROOT = Path(__file__).parents[1]
 
 
@@ -12,7 +17,7 @@ def test_plugin_manifest_points_to_real_components() -> None:
     manifest = json.loads((ROOT / ".codex-plugin/plugin.json").read_text())
 
     assert manifest["name"] == "tuebingen-agent-plugin"
-    assert manifest["version"] == "0.5.0"
+    assert manifest["version"] == "0.6.0"
     assert manifest["license"] == "Apache-2.0"
     assert (ROOT / manifest["skills"]).is_dir()
     assert (ROOT / manifest["mcpServers"]).is_file()
@@ -57,12 +62,16 @@ def test_production_source_has_no_local_credential_fallback() -> None:
 def test_campus_skill_routes_all_campus_logistics_tools() -> None:
     skill = (ROOT / "skills/tuebingen-campus-discovery/SKILL.md").read_text()
 
-    for tool_name in (
-        "public_canteen",
-        "public_buildings",
-        "public_building",
-        "public_room_resources",
-        "public_room_resource",
-        "public_room_availability",
-    ):
+    for tool_name in PUBLIC_TOOL_NAMES:
         assert f"`{tool_name}`" in skill
+
+
+def test_private_skills_route_every_authenticated_read_tool() -> None:
+    academic = (ROOT / "skills/tuebingen-academic-progress/SKILL.md").read_text()
+    documents = (ROOT / "skills/tuebingen-official-documents/SKILL.md").read_text()
+    learning = (ROOT / "skills/tuebingen-learning-services/SKILL.md").read_text()
+
+    for tool_name in ALMA_TOOL_NAMES:
+        assert f"`{tool_name}`" in academic or f"`{tool_name}`" in documents
+    for tool_name in (*ILIAS_TOOL_NAMES, *MOODLE_TOOL_NAMES):
+        assert f"`{tool_name}`" in learning
