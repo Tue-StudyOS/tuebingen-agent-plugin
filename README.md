@@ -38,6 +38,8 @@ The implementation provides:
   and no password persistence; Mail sessions are never persisted;
 - a Streamable HTTP MCP endpoint, plugin manifest, workflow skills, container, generic
   Caddy/Compose deployment, optional Fly.io example, and CI.
+- eight focused workflow skills, including a source-labelled daily brief that never reads
+  Mail, official documents, or PPI archives without the corresponding explicit request.
 
 Read the [design specification](docs/superpowers/specs/2026-08-09-tuebingen-agent-plugin-design.md) for the trust and product boundaries.
 

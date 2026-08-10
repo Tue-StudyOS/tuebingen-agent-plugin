@@ -83,7 +83,7 @@ def test_bundled_skills_have_valid_metadata_and_remote_dependency() -> None:
     config = json.loads((ROOT / ".mcp.json").read_text())
     endpoint = config["mcpServers"]["tuebingen"]["url"]
     skills = sorted((ROOT / "skills").glob("*/SKILL.md"))
-    assert len(skills) == 7
+    assert len(skills) == 8
 
     for skill in skills:
         text = skill.read_text()
@@ -140,6 +140,20 @@ def test_new_connector_skills_route_each_tool_exactly_once() -> None:
             marker = f"`{tool_name}`"
             assert marker in skill_texts[skill_name]
             assert sum(text.count(marker) for text in skill_texts.values()) == 1
+
+
+def test_daily_brief_orchestrates_existing_skills_without_claiming_more_tools() -> None:
+    brief = (ROOT / "skills/tuebingen-daily-brief/SKILL.md").read_text()
+
+    for skill_name in (
+        "tuebingen-academic-progress",
+        "tuebingen-campus-discovery",
+        "tuebingen-learning-services",
+        "tuebingen-mail",
+    ):
+        assert f"`${skill_name}`" in brief
+    assert "only when the user explicitly includes Mail" in brief
+    assert "Do not fetch official documents or PPI archives" in brief
 
 
 def test_release_versions_and_wrapper_pin_are_in_sync() -> None:
