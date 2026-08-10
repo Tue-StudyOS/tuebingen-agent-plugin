@@ -1,6 +1,8 @@
 # Tuebingen Agent Plugin
 
-An independent, open-source Agent Plugin for anonymous campus discovery and opt-in, read-only University of Tuebingen Alma workflows in compatible ChatGPT, Codex, and MCP clients.
+An independent, open-source Agent Plugin for anonymous campus discovery and opt-in,
+read-only University of Tuebingen Alma, ILIAS, and Moodle workflows in compatible
+ChatGPT, Codex, and MCP clients.
 
 > [!IMPORTANT]
 > This community project is not an official service of the University of Tuebingen. University and service names identify interoperable systems; they do not imply endorsement.
@@ -11,42 +13,57 @@ The current implementation is a hosted-ready, single-container MCP and OAuth ser
 
 The implementation provides:
 
-- six anonymous public tools for modules, lectures, events, canteens, study-space occupancy, and TIMMS recordings;
+- eight anonymous public tools for modules, lectures, events, canteens, study-space
+  occupancy, and TIMMS recording search, detail, and browsing;
 - eight OAuth-scoped Alma tools for connection status, profile, timetable, progress, exams, enrolments, report listing, and explicit PDF retrieval;
+- four independently scoped ILIAS tools for memberships, tasks, assignment deadlines,
+  and explicitly selected content;
+- six independently scoped Moodle tools for the dashboard, calendar, courses, grades,
+  and notifications;
 - a project-owned OAuth 2.1 authorization-code service with PKCE, dynamic client registration, refresh-token rotation, and revocation;
 - an adaptive inline MCP Apps component for Alma linking, progress, exams,
   timetables, enrolments, profiles, and official documents;
-- eight-hour Alma cookie sessions with optional encrypted SQLite persistence and no password persistence;
+- isolated eight-hour upstream cookie sessions with optional encrypted SQLite persistence
+  and no password persistence;
 - a Streamable HTTP MCP endpoint, plugin manifest, workflow skills, container, Fly.io configuration, and CI.
 
 Read the [design specification](docs/superpowers/specs/2026-08-09-tuebingen-agent-plugin-design.md) for the trust and product boundaries.
 
 ## Privacy model
 
-The agent never receives Alma credentials. During OAuth authorization, the host opens the
-plugin's small Alma login page in its in-app browser. That page sends credentials over TLS
+The agent never receives university credentials. During OAuth authorization, the host opens the
+plugin's small service login page in its in-app browser. That page sends credentials over TLS
 directly to the same hosted service; values never become MCP tool arguments or model-visible
-output. The service authenticates a new wrapper `AlmaClient`, validates the account,
+output. The service authenticates only the requested Alma, ILIAS, or Moodle connector,
 discards the submitted password, retains only the resulting cookie jar, and redirects to
-the agent's registered callback. Academic data and later reconnect/disconnect controls use
-the adaptive inline MCP Apps component.
+the agent's registered callback. Each service has a separate OAuth scope and session record.
 
 With persistence configured, cookie jars and OAuth metadata are encrypted with AES-GCM before SQLite storage. Opaque authorization codes and tokens are indexed only by keyed hashes and are never stored in raw form. Restart and deployment restore still-valid authorization and service sessions; disconnect, upstream expiry, the eight-hour limit, corruption, or key rotation fails closed. Without both persistence variables, the deliberately lean in-memory behavior remains. There is no local `.env` discovery, credential fallback, password storage, user-profile database, or shared private-data cache.
 
 ## Tool surface
 
-| Anonymous | Linked Alma (`alma:read`) |
-| --- | --- |
-| `public_search_modules` | `alma_connection_status` |
-| `public_current_lectures` | `alma_profile` |
-| `public_events` | `alma_timetable` |
-| `public_canteens` | `alma_academic_progress` |
-| `public_seat_availability` | `alma_exams` |
-| `public_timms_search` | `alma_enrolments` |
-|  | `alma_list_documents` |
-|  | `alma_get_document` |
+| Anonymous | Alma (`alma:read`) | ILIAS (`ilias:read`) | Moodle (`moodle:read`) |
+| --- | --- | --- | --- |
+| `public_search_modules` | `alma_connection_status` | `ilias_memberships` | `moodle_dashboard` |
+| `public_current_lectures` | `alma_profile` | `ilias_tasks` | `moodle_calendar` |
+| `public_events` | `alma_timetable` | `ilias_assignment_deadlines` | `moodle_courses` |
+| `public_canteens` | `alma_academic_progress` | `ilias_content` | `moodle_course` |
+| `public_seat_availability` | `alma_exams` |  | `moodle_grades` |
+| `public_timms_search` | `alma_enrolments` |  | `moodle_notifications` |
+| `public_timms_recording` | `alma_list_documents` |  |  |
+| `public_timms_browse` | `alma_get_document` |  |  |
 
-`alma_academic_progress` counts only numeric credits whose Alma exam record has an explicit passed status. It returns the evidence used and never infers pass state or grade from a course title, enrolment, or timetable.
+The plugin is intentionally a thin adapter. It returns the wrapper's structured records
+with source and retrieval time, preserving unfamiliar upstream fields rather than asking the
+plugin to interpret them. It does not expose raw authenticated HTML: portal pages contain
+hidden form state, navigation tokens, unrelated personal data, and untrusted markup, and are
+too large and unsafe to make model-visible. Small derived views remain evidence-bound.
+
+`alma_academic_progress` counts only numeric credits whose ALMA exam record has an explicit
+passed status. If no such rows are present, `earned_credits` is `null`,
+`verified_passed_credits` is the sum of the explicit evidence (possibly zero), and the original
+records remain available. Aggregate `PV` account rows are preserved but are not relabelled as
+passed courses.
 
 ## Local operator development
 
@@ -66,7 +83,8 @@ The production endpoints are:
 - `GET /.well-known/oauth-protected-resource/mcp` — OAuth resource metadata
 - `GET /.well-known/oauth-authorization-server` — authorization-server metadata
 - `GET|POST /authorize`, `POST /token`, `POST /register`, `POST /revoke` — OAuth endpoints
-- `GET|POST /oauth/alma` — Alma-backed authorization login
+- `GET|POST /oauth/university` — scope-selected university-service login
+- `GET|POST /oauth/alma` — compatibility alias for existing clients
 - `GET|POST /connect/alma` — one-time Alma connection flow
 - `GET|POST /disconnect/alma` — one-time disconnect flow
 - `GET /healthz` — dependency-free readiness
@@ -107,7 +125,12 @@ The automated suite uses synthetic clients at the upstream boundary. A release s
 
 ## Scope and roadmap
 
-The current release is read-only. Its in-chat UI covers the existing Alma data surface; it does not yet include ILIAS, Moodle, mail, professor roster/grading tools, registrations, submissions, or messages. Future ILIAS and Moodle adapters can create separate upstream cookie sessions under the same OAuth subject without changing the agent authorization flow. See the design specification for the original boundaries and [secure state notes](docs/session-storage.md) for the backend.
+The current release is read-only. Its in-chat UI renders the existing public, Alma, ILIAS,
+and Moodle structured data surfaces. It does not yet include university mail, professor
+roster/grading tools, registrations, submissions, or outbound messages. Those higher-risk
+surfaces require separate scopes and confirmation policies rather than extending the current
+read scopes. See the design specification for the original boundaries and
+[secure state notes](docs/session-storage.md) for the backend.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [PRIVACY.md](PRIVACY.md) before contributing or operating the service.
 

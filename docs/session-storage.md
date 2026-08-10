@@ -1,6 +1,8 @@
 # Encrypted service and OAuth state
 
-The service can preserve OAuth authorization state and linked Alma sessions across process restarts without retaining a university password. Persistence is enabled only when both operator variables are present:
+The service can preserve OAuth authorization state and independently linked Alma, ILIAS,
+and Moodle sessions across process restarts without retaining a university password.
+Persistence is enabled only when both operator variables are present:
 
 - `SERVICE_STATE_DATABASE_PATH`: a file on a writable persistent volume;
 - `SERVICE_STATE_ENCRYPTION_KEY`: URL-safe base64 encoding of exactly 32 random bytes.
@@ -13,19 +15,22 @@ python -c 'import base64,secrets; print(base64.urlsafe_b64encode(secrets.token_b
 
 ## Stored data
 
-After successful Alma authentication, the service serializes only the `requests` cookie jar. It does not serialize the submitted username, password, raw OAuth code or token, private tool result, portal HTML, or downloaded document.
+After successful service authentication, the service serializes only the selected connector's
+`requests` cookie jar. Alma retains the legacy storage key for compatibility; ILIAS and Moodle
+use separate keyed namespaces. The service does not serialize the submitted username, password,
+raw OAuth code or token, private tool result, portal HTML, or downloaded document.
 
 The OAuth subject and every opaque code or token are converted into HMAC-SHA256 lookup identifiers. Cookie and OAuth metadata payloads are protected with AES-GCM using separately derived keys and associated data. SQLite therefore contains keyed identifiers, authenticated ciphertext, and expiry timestamps. Tampered records fail closed.
 
 ## Lifecycle
 
-- A link creates or replaces one record for the OAuth subject.
+- A link creates or replaces one record per requested service for the OAuth subject.
 - OAuth client registrations and unexpired grants survive a single-instance restart.
 - Authorization codes are one-time; refresh exchanges rotate both token artifacts.
 - Revocation removes the access and refresh pair.
 - Successful private calls refresh any cookie changes without extending the fixed eight-hour deadline.
-- A process restart reconstructs a fresh `AlmaClient` from a still-valid cookie jar.
-- Alma login redirects invalidate and remove the record.
+- A process restart reconstructs a fresh service client from each still-valid cookie jar.
+- Upstream login redirects invalidate and remove only the affected service record.
 - Disconnect and local expiry delete the record.
 - Key rotation intentionally makes every existing record inaccessible; users must relink.
 

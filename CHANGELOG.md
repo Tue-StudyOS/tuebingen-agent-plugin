@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0 - 2026-08-10
+
+- Preserves ALMA exam records and returns an unknown earned-credit total instead of a
+  misleading zero when no explicit passed rows are available.
+- Lists and downloads exam reports, including Transcript of Records, through ALMA's
+  report-specific workflow.
+- Adds independently scoped, read-only ILIAS memberships, tasks, deadlines, and content.
+- Adds independently scoped, read-only Moodle dashboard, calendar, courses, grades, and
+  notifications.
+- Adds public TIMMS recording-detail and collection-browse tools.
+- Stores ALMA, ILIAS, and Moodle cookie sessions in isolated encrypted namespaces while
+  discarding the submitted university password immediately.
+
 ## 0.3.0 - 2026-08-10
 
 - Added an adaptive MCP Apps component for inline Alma linking and common student data.

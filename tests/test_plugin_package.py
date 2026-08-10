@@ -12,7 +12,7 @@ def test_plugin_manifest_points_to_real_components() -> None:
     manifest = json.loads((ROOT / ".codex-plugin/plugin.json").read_text())
 
     assert manifest["name"] == "tuebingen-agent-plugin"
-    assert manifest["version"] == "0.3.0"
+    assert manifest["version"] == "0.4.0"
     assert manifest["license"] == "Apache-2.0"
     assert (ROOT / manifest["skills"]).is_dir()
     assert (ROOT / manifest["mcpServers"]).is_file()
@@ -31,7 +31,7 @@ def test_remote_mcp_configuration_never_invokes_local_code() -> None:
 
 def test_bundled_skills_have_valid_metadata_and_remote_dependency() -> None:
     skills = sorted((ROOT / "skills").glob("*/SKILL.md"))
-    assert len(skills) == 3
+    assert len(skills) == 4
 
     for skill in skills:
         text = skill.read_text()
