@@ -24,6 +24,7 @@ from tuebingen_plugin.alma_tools import register_alma_tools
 from tuebingen_plugin.config import Settings
 from tuebingen_plugin.connection_intents import ConnectionIntentRegistry
 from tuebingen_plugin.connection_routes import connection_routes
+from tuebingen_plugin.mcp_transport import StatelessMcpTransportMiddleware
 from tuebingen_plugin.oauth_provider import SelfHostedOAuthProvider
 from tuebingen_plugin.oauth_routes import alma_oauth_routes
 from tuebingen_plugin.oauth_store import EncryptedSQLiteOAuthStore, InMemoryOAuthStore
@@ -150,4 +151,5 @@ def create_app(
         backend=BearerAuthBackend(verifier),
     )
     limited = RequestBodyLimitMiddleware(authenticated)
-    return TrustedHostMiddleware(limited, allowed_hosts=list(config.hosts))
+    post_only_mcp = StatelessMcpTransportMiddleware(limited, path="/mcp")
+    return TrustedHostMiddleware(post_only_mcp, allowed_hosts=list(config.hosts))

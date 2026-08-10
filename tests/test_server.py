@@ -87,6 +87,16 @@ def test_oauth_endpoints_reject_oversized_request_body() -> None:
     assert response.json() == {"error": "request_too_large"}
 
 
+def test_stateless_mcp_rejects_long_lived_get_transport() -> None:
+    app = create_app(_settings(), public_client_factory=_PublicClient)
+
+    with TestClient(app, base_url="https://plugin.example") as client:
+        response = client.get("/mcp", headers={"Accept": "application/json"})
+
+    assert response.status_code == 405
+    assert response.headers["allow"] == "POST"
+
+
 def test_streamable_http_initializes_and_lists_public_and_alma_tools() -> None:
     app = create_app(_settings(), public_client_factory=_PublicClient)
     headers = {"Accept": "application/json, text/event-stream"}
