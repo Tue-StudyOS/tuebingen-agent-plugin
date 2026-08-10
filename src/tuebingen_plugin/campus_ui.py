@@ -25,7 +25,7 @@ def register_campus_widget(server: MCPServer[Any], settings: Settings) -> None:
     @server.resource(
         CAMPUS_WIDGET_URI,
         name="tuebingen-campus-logistics",
-        title="University of Tuebingen campus logistics",
+        title="Uni Tuebingen StudyOS campus logistics",
         description="Campus services, course discovery, and Tuebingen Talks.",
         mime_type=CAMPUS_WIDGET_MIME_TYPE,
         meta={
@@ -34,7 +34,7 @@ def register_campus_widget(server: MCPServer[Any], settings: Settings) -> None:
                 "csp": {"connectDomains": [], "resourceDomains": []},
             },
             "openai/widgetDescription": (
-                "University of Tuebingen campus, course, and Talks information."
+                "Unofficial Uni Tuebingen StudyOS campus, course, and Talks information."
             ),
             "openai/widgetPrefersBorder": True,
             "openai/widgetCSP": {

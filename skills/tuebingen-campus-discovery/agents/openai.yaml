@@ -8,6 +8,6 @@ dependencies:
       value: "tuebingen"
       description: "Hosted public Tuebingen information tools"
       transport: "streamable_http"
-      url: "https://tuebingen-agent-plugin.fly.dev/mcp"
+      url: "https://plugin.example/mcp"
 policy:
   allow_implicit_invocation: true

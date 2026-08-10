@@ -34,7 +34,7 @@ async def test_alma_widget_uses_host_sandbox_with_scoped_network_access() -> Non
             },
         },
         "openai/widgetDescription": (
-            "University of Tuebingen account, study data, and official documents."
+            "Unofficial Uni Tuebingen StudyOS account, study data, and document view."
         ),
         "openai/widgetPrefersBorder": True,
         "openai/widgetCSP": {
@@ -44,7 +44,7 @@ async def test_alma_widget_uses_host_sandbox_with_scoped_network_access() -> Non
     }
     assert len(contents) == 1
     assert contents[0].mime_type == "text/html;profile=mcp-app"
-    assert "University of Tuebingen" in str(contents[0].content)
+    assert "Uni Tuebingen StudyOS" in str(contents[0].content)
 
 
 def test_widget_completes_mcp_apps_handshake_before_rendering() -> None:

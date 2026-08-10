@@ -27,6 +27,46 @@ def test_plugin_manifest_points_to_real_components() -> None:
     assert (ROOT / manifest["mcpServers"]).is_file()
 
 
+def test_plugin_manifest_is_unofficial_and_submission_complete() -> None:
+    manifest = json.loads((ROOT / ".codex-plugin/plugin.json").read_text())
+    interface = manifest["interface"]
+
+    assert manifest["author"]["name"] == "Sebastian Boehler"
+    assert "unofficial" in manifest["description"].lower()
+    assert "unofficial" in interface["longDescription"].lower()
+    assert interface["displayName"] == "Uni Tuebingen StudyOS"
+    assert interface["developerName"] == "Sebastian Boehler"
+    assert interface["termsOfServiceURL"].endswith("/TERMS.md")
+    assert len(interface["defaultPrompt"]) <= 3
+    assert all(len(prompt) <= 128 for prompt in interface["defaultPrompt"])
+    for asset_name in ("composerIcon", "logo", "logoDark"):
+        assert (ROOT / interface[asset_name]).is_file()
+
+
+def test_publication_documents_and_self_host_template_are_bundled() -> None:
+    required = (
+        "PRIVACY.md",
+        "SECURITY.md",
+        "SUPPORT.md",
+        "TERMS.md",
+        "docs/publication/submission.md",
+        "docs/publication/reviewer-tests.md",
+        "deploy/compose.yaml",
+        "deploy/Caddyfile",
+        "deploy/.env.production.example",
+    )
+
+    for relative_path in required:
+        assert (ROOT / relative_path).is_file(), relative_path
+
+
+def test_container_entrypoint_does_not_need_a_writable_uv_cache() -> None:
+    dockerfile = (ROOT / "Dockerfile").read_text()
+
+    assert 'CMD ["/app/.venv/bin/tuebingen-plugin"]' in dockerfile
+    assert 'CMD ["uv", "run"' not in dockerfile
+
+
 def test_remote_mcp_configuration_never_invokes_local_code() -> None:
     config = json.loads((ROOT / ".mcp.json").read_text())
     server = config["mcpServers"]["tuebingen"]
@@ -34,11 +74,14 @@ def test_remote_mcp_configuration_never_invokes_local_code() -> None:
     assert server["type"] == "http"
     assert server["url"].startswith("https://")
     assert server["oauth_resource"] == server["url"]
+    assert ".fly.dev" not in server["url"]
     assert "command" not in server
     assert "env" not in server
 
 
 def test_bundled_skills_have_valid_metadata_and_remote_dependency() -> None:
+    config = json.loads((ROOT / ".mcp.json").read_text())
+    endpoint = config["mcpServers"]["tuebingen"]["url"]
     skills = sorted((ROOT / "skills").glob("*/SKILL.md"))
     assert len(skills) == 7
 
@@ -52,7 +95,7 @@ def test_bundled_skills_have_valid_metadata_and_remote_dependency() -> None:
         agent = yaml.safe_load((skill.parent / "agents/openai.yaml").read_text())
         dependency = agent["dependencies"]["tools"][0]
         assert dependency["value"] == "tuebingen"
-        assert dependency["url"].startswith("https://")
+        assert dependency["url"] == endpoint
 
 
 def test_production_source_has_no_local_credential_fallback() -> None:

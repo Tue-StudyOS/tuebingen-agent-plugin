@@ -33,3 +33,7 @@ jobs:
       - run: uv build
       - run: uv run pip-audit
       - run: docker build -t tuebingen-agent-plugin:test .
+      - name: Validate self-hosted deployment
+        run: >-
+          docker compose --env-file deploy/.env.production.example
+          -f deploy/compose.yaml config --quiet

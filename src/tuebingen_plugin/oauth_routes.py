@@ -177,7 +177,7 @@ def _login_html(
         "border-radius:16px;box-shadow:0 8px 32px #0002}fieldset{border:0;padding:0}"
         "label{display:block;margin:1rem 0}"
         "input{box-sizing:border-box;width:100%;padding:.75rem;margin-top:.35rem}"
-        "button{width:100%;padding:.8rem;background:#a51e37;color:white;border:0;"
+        "button{width:100%;padding:.8rem;background:#155e75;color:white;border:0;"
         "border-radius:8px;font-weight:600}</style></head><body><main>"
         f"<h1>{escape(heading)}</h1><p>The service creates only the selected "
         f"{escape(service_names)} session and immediately discards your password.</p>"

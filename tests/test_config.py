@@ -29,6 +29,15 @@ def test_settings_normalize_security_lists() -> None:
     assert settings.alma_session_ttl_seconds == 8 * 60 * 60
 
 
+def test_domain_challenge_rejects_whitespace_and_control_characters() -> None:
+    for challenge in (" leading", "trailing ", "line\nbreak"):
+        with pytest.raises(ValidationError, match="OPENAI_APPS_CHALLENGE"):
+            Settings(
+                public_base_url="https://plugin.example/",
+                openai_apps_challenge=challenge,
+            )
+
+
 def test_persistent_sessions_require_database_and_32_byte_key() -> None:
     values = {
         "public_base_url": "https://plugin.example/",

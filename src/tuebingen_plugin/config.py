@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     public_base_url: AnyHttpUrl
     allowed_hosts: str = "localhost,127.0.0.1"
     allowed_origins: str = ""
+    openai_apps_challenge: str | None = Field(default=None, min_length=1, max_length=2048)
     alma_session_ttl_seconds: int = Field(default=8 * 60 * 60, ge=60, le=24 * 60 * 60)
     state_database_path: Path | None = Field(
         default=None,
@@ -45,6 +46,20 @@ class Settings(BaseSettings):
     def require_https(cls, value: AnyHttpUrl) -> AnyHttpUrl:
         if value.scheme != "https":
             raise ValueError("PUBLIC_BASE_URL must use HTTPS")
+        return value
+
+    @field_validator("openai_apps_challenge", mode="before")
+    @classmethod
+    def validate_openai_apps_challenge(cls, value: object) -> object:
+        if value is None or value == "":
+            return None
+        if not isinstance(value, str):
+            return value
+        if value != value.strip() or not value.isprintable():
+            raise ValueError(
+                "OPENAI_APPS_CHALLENGE must contain printable characters without "
+                "leading or trailing whitespace"
+            )
         return value
 
     @model_validator(mode="after")

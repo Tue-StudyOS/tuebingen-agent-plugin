@@ -1,9 +1,9 @@
 {
   "name": "tuebingen-agent-plugin",
   "version": "0.7.0",
-  "description": "Read-only campus, course, Talks, Mail, PPI, Alma, ILIAS, and Moodle workflows for the University of Tuebingen.",
+  "description": "Unofficial read-only campus, course, Talks, Mail, PPI, Alma, ILIAS, and Moodle workflows for Tuebingen students.",
   "author": {
-    "name": "Tue-StudyOS",
+    "name": "Sebastian Boehler",
     "url": "https://github.com/Tue-StudyOS"
   },
   "homepage": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin",
@@ -13,24 +13,23 @@
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",
   "interface": {
-    "displayName": "University of Tuebingen",
-    "shortDescription": "Campus logistics and linked learning services",
-    "longDescription": "Discover University of Tuebingen courses, Talks, canteens, buildings, and rooms anonymously, or independently link Alma, ILIAS, Moodle, Mail, and PPI for read-only personal information.",
-    "developerName": "Tue-StudyOS",
+    "displayName": "Uni Tuebingen StudyOS",
+    "shortDescription": "Unofficial campus and study-service reads",
+    "longDescription": "An unofficial community connector for public Tuebingen campus information and independently linked, read-only Alma, ILIAS, Moodle, Mail, and PPI data.",
+    "developerName": "Sebastian Boehler",
     "category": "Education",
     "capabilities": ["Read-only", "Public data", "Independent service linking"],
     "websiteURL": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin",
     "privacyPolicyURL": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin/blob/main/PRIVACY.md",
+    "termsOfServiceURL": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin/blob/main/TERMS.md",
     "defaultPrompt": [
-      "What lectures are happening in Tuebingen today?",
-      "Where can I eat near Morgenstelle today?",
-      "Find an available study room tomorrow.",
-      "Show my current Alma timetable.",
-      "Show my current ILIAS and Moodle tasks and deadlines.",
-      "Find machine-learning courses across Tuebingen services.",
-      "Show my unread University mail.",
-      "List my borrowed PPI exam protocols."
+      "Show today's Tuebingen talks and campus events.",
+      "Find courses across public and connected services.",
+      "Show my verified academic progress and timetable."
     ],
-    "brandColor": "#A51E37"
+    "brandColor": "#155E75",
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/logo.png",
+    "logoDark": "./assets/logo-dark.png"
   }
 }

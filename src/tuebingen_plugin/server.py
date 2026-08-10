@@ -31,6 +31,7 @@ from tuebingen_plugin.config import Settings
 from tuebingen_plugin.connection_intents import ConnectionIntentRegistry
 from tuebingen_plugin.connection_routes import connection_routes
 from tuebingen_plugin.discovery_tools import register_private_discovery_tools
+from tuebingen_plugin.domain_challenge import openai_domain_challenge_route
 from tuebingen_plugin.ilias_tools import register_ilias_tools
 from tuebingen_plugin.mail_tools import register_mail_tools
 from tuebingen_plugin.mcp_transport import StatelessMcpTransportMiddleware
@@ -197,7 +198,10 @@ def create_app(
 
     resource_url = AnyHttpUrl(config.resource_url)
     authorization_server = AnyHttpUrl(config.issuer)
-    public_routes: list[BaseRoute] = [Route("/healthz", health, methods=["GET"])]
+    public_routes: list[BaseRoute] = [
+        Route("/healthz", health, methods=["GET"]),
+        openai_domain_challenge_route(config),
+    ]
     public_routes.extend(
         create_auth_routes(
             provider,
@@ -218,7 +222,7 @@ def create_app(
             resource_url=resource_url,
             authorization_servers=[authorization_server],
             scopes_supported=list(SUPPORTED_SCOPES),
-            resource_name="University of Tuebingen Agent Plugin",
+            resource_name="Uni Tuebingen StudyOS (unofficial)",
             resource_documentation=AnyHttpUrl(
                 "https://github.com/Tue-StudyOS/tuebingen-agent-plugin"
             ),

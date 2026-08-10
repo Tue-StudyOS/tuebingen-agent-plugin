@@ -21,7 +21,7 @@ def register_student_data_widget(server: MCPServer[Any], settings: Settings) -> 
     @server.resource(
         WIDGET_URI,
         name="tuebingen-student-data",
-        title="University of Tuebingen student data",
+        title="Uni Tuebingen StudyOS student data",
         description="Account connection, study data, and official documents.",
         mime_type=WIDGET_MIME_TYPE,
         meta={
@@ -30,7 +30,7 @@ def register_student_data_widget(server: MCPServer[Any], settings: Settings) -> 
                 "csp": {"connectDomains": [origin], "resourceDomains": []},
             },
             "openai/widgetDescription": (
-                "University of Tuebingen account, study data, and official documents."
+                "Unofficial Uni Tuebingen StudyOS account, study data, and document view."
             ),
             "openai/widgetPrefersBorder": True,
             "openai/widgetCSP": {
@@ -48,7 +48,7 @@ _WIDGET_HTML = r"""<!doctype html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>University of Tuebingen</title>
+  <title>Uni Tuebingen StudyOS</title>
   <style>
     :root { color-scheme: light dark; font: 14px/1.45 system-ui, sans-serif; }
     body { margin: 0; color: CanvasText; background: Canvas; }
@@ -78,7 +78,7 @@ _WIDGET_HTML = r"""<!doctype html>
     ul { padding-left: 20px; }
   </style>
 </head>
-<body><main><h1>University of Tuebingen</h1><div id="app" aria-live="polite"><p class="muted">Loading…</p></div></main>
+<body><main><h1>Uni Tuebingen StudyOS</h1><div id="app" aria-live="polite"><p class="muted">Loading…</p></div></main>
 <script type="module">
   const app = document.getElementById("app");
   let latestOutput = window.openai?.toolOutput;

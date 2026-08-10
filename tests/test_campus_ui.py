@@ -34,7 +34,7 @@ async def test_campus_widget_resource_is_scoped_to_connector_origin() -> None:
             "csp": {"connectDomains": [], "resourceDomains": []},
         },
         "openai/widgetDescription": (
-            "University of Tuebingen campus, course, and Talks information."
+            "Unofficial Uni Tuebingen StudyOS campus, course, and Talks information."
         ),
         "openai/widgetPrefersBorder": True,
         "openai/widgetCSP": {"connect_domains": [], "resource_domains": []},

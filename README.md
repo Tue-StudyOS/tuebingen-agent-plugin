@@ -1,4 +1,6 @@
-# Tuebingen Agent Plugin
+# Uni Tuebingen StudyOS
+
+![Uni Tuebingen StudyOS logo](assets/logo.png)
 
 An independent, open-source Agent Plugin for anonymous campus and course discovery plus
 opt-in, read-only University of Tuebingen Alma, ILIAS, Moodle, Mail, and PPI workflows
@@ -9,7 +11,10 @@ in compatible ChatGPT, Codex, and MCP clients.
 
 ## Status
 
-The current implementation is a hosted-ready, single-container MCP and OAuth service. The public deployment is not live until the Tue-StudyOS operators choose a host and publish the final MCP URL. End users will not install Python, clone a wrapper, provide credentials in chat, create a separate plugin account, or create an `.env` file.
+The current implementation is a hosted-ready, single-container MCP and OAuth service. The public
+deployment is not live until an authorized operator chooses a host and publishes the final MCP
+URL. End users will not install Python, clone a wrapper, provide credentials in chat, create a
+separate plugin account, or create an `.env` file.
 
 The implementation provides:
 
@@ -31,7 +36,8 @@ The implementation provides:
   PPI, and availability;
 - isolated eight-hour upstream cookie sessions with optional encrypted SQLite persistence
   and no password persistence; Mail sessions are never persisted;
-- a Streamable HTTP MCP endpoint, plugin manifest, workflow skills, container, Fly.io configuration, and CI.
+- a Streamable HTTP MCP endpoint, plugin manifest, workflow skills, container, generic
+  Caddy/Compose deployment, optional Fly.io example, and CI.
 
 Read the [design specification](docs/superpowers/specs/2026-08-09-tuebingen-agent-plugin-design.md) for the trust and product boundaries.
 
@@ -103,6 +109,7 @@ The production endpoints are:
 - `POST /mcp` — Streamable HTTP MCP
 - `GET /.well-known/oauth-protected-resource/mcp` — OAuth resource metadata
 - `GET /.well-known/oauth-authorization-server` — authorization-server metadata
+- `GET /.well-known/openai-apps-challenge` — optional plain-text publisher-domain challenge
 - `GET|POST /authorize`, `POST /token`, `POST /register`, `POST /revoke` — OAuth endpoints
 - `GET|POST /oauth/university` — scope-selected University or PPI service login
 - `GET|POST /oauth/alma` — compatibility alias for existing clients
@@ -114,7 +121,26 @@ The production endpoints are:
 
 The MCP endpoint and OAuth service run in one small OCI container with one HTTP port and no background worker. Any host is suitable when it provides HTTPS, deployment secrets, outbound access to University services, and roughly 512 MB memory. Encrypted restart-safe state additionally needs a persistent writable POSIX volume. SQLite is intentionally single-instance for this release; do not run multiple replicas against copied or network-shared database files.
 
-Cloudflare can front the service for DNS, WAF, and edge rate limiting. This Python/SQLite release is not a Cloudflare Workers application. A small container host such as Fly.io is the leanest current path.
+Cloudflare can front the service for DNS, WAF, and edge rate limiting. This Python/SQLite release
+is not a Cloudflare Workers application. The generic production path is one Linux host running the
+included app container and Caddy reverse proxy:
+
+```bash
+cp deploy/.env.production.example deploy/.env.production
+# Edit the untracked file with the real hostname and a newly generated encryption key.
+docker compose --env-file deploy/.env.production -f deploy/compose.yaml up -d --build
+```
+
+Caddy obtains and renews TLS certificates. The application port remains private to the Compose
+network, while its encrypted SQLite state and Caddy state use named volumes. Before distributing
+the plugin, write the live endpoint into `.mcp.json` and every bundled skill dependency:
+
+```bash
+uv run python scripts/configure_plugin_endpoint.py https://studyos.example.edu/mcp
+```
+
+The committed `plugin.example` endpoint is intentionally non-routable so a stale development
+deployment cannot be mistaken for production.
 
 ## Fly.io example
 
@@ -132,6 +158,19 @@ Mount the volume at `/data` before using the persistent example. Compatible clie
 through the built-in dynamic registration endpoint and request only the service scopes they
 need; no external identity tenant, API audience, or user-profile service is required. Store
 `FLY_API_TOKEN` as a GitHub Actions secret to use the manual deployment workflow.
+
+## Public-directory readiness
+
+The repository includes production listing metadata, original logo assets, support/privacy/terms
+documents, the OpenAI domain-challenge route, and reviewer cases. See the
+[publication dossier](docs/publication/submission.md) and
+[reviewer tests](docs/publication/reviewer-tests.md).
+
+Current OpenAI policy does not approve unofficial third-party connectors and treats passwords as
+restricted authentication data. A public-directory submission therefore still requires
+University authorization and an acceptable University-operated or explicitly review-approved
+authentication arrangement. A private or local pilot can be tested independently, but must not be
+described as an approved public plugin.
 
 ## Verification
 
@@ -164,7 +203,9 @@ PPI signup, borrowing, and token requests. Those higher-risk surfaces require se
 and confirmation policies rather than extending the current read scopes. See the design specification for the original boundaries and
 [secure state notes](docs/session-storage.md) for the backend.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [PRIVACY.md](PRIVACY.md) before contributing or operating the service.
+See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md),
+[PRIVACY.md](PRIVACY.md), [SUPPORT.md](SUPPORT.md), and [TERMS.md](TERMS.md) before
+contributing or operating the service.
 
 ## License
 

@@ -1,0 +1,40 @@
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    read_only: true
+    environment:
+      PUBLIC_BASE_URL: https://${PUBLIC_HOST}
+      ALLOWED_HOSTS: ${PUBLIC_HOST}
+      ALLOWED_ORIGINS: https://${PUBLIC_HOST}
+      SERVICE_STATE_DATABASE_PATH: /data/plugin-state.sqlite3
+      SERVICE_STATE_ENCRYPTION_KEY: ${SERVICE_STATE_ENCRYPTION_KEY}
+      OPENAI_APPS_CHALLENGE: ${OPENAI_APPS_CHALLENGE:-}
+    expose:
+      - "8080"
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    volumes:
+      - plugin_state:/data
+
+  caddy:
+    image: caddy:2.10.2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  plugin_state:
+  caddy_data:
+  caddy_config:

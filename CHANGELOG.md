@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Rebrands the public listing as the clearly unofficial Uni Tuebingen StudyOS project with
+  original assets and a verified personal publisher identity boundary.
+- Adds the OpenAI domain-verification route, corrected read-only tool annotations, submission
+  materials, reviewer cases, privacy disclosures, terms, and support documentation.
+- Adds a generic single-host Caddy/Compose deployment and a validated endpoint-configuration
+  helper while removing the stale Fly.io endpoint from the distributable plugin bundle.
+- Runs the production image with a direct non-root entry point so its read-only filesystem
+  configuration does not require a writable `uv` cache.
+
 ## 0.7.0 - 2026-08-10
 
 - Adds source-scoped course discovery across the public catalogue and separately connected

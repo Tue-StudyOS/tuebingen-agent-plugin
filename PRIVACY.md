@@ -1,5 +1,59 @@
 # Privacy and data flow
 
+Effective date: 10 August 2026
+
+The data controller and service operator for a personally published deployment is Sebastian
+Boehler. Uni Tuebingen StudyOS is an unofficial community project, not a University of Tuebingen
+service. If another organization deploys the software, that operator must publish a policy that
+accurately names its own role, infrastructure, retention, and contact channels.
+
+## Data categories and purposes
+
+- **Public queries and filters:** course keywords, dates, campus locations, room intervals, and
+  similar request parameters are used only to query the selected public source and return the
+  requested result.
+- **Authentication data:** a University or PPI username and password are processed only long
+  enough to authenticate the explicitly selected upstream services. Passwords are discarded
+  immediately. The normalized username is converted to a keyed, non-reversible pseudonymous
+  subject and the raw username is discarded.
+- **Connected-service sessions:** service cookies and the minimum client state required to make
+  later read requests are held separately for Alma, ILIAS, Moodle, Mail, and PPI.
+- **OAuth data:** client registration metadata, scopes, short-lived authorization requests and
+  codes, opaque access and refresh grants, and their keyed pseudonymous subject are used to link a
+  compatible agent client to the selected service sessions.
+- **Requested University records:** profile, course, timetable, assessment, report, learning,
+  Mail, and PPI fields are processed only to answer the requested tool call. They are not placed in
+  a shared cache or used for advertising, profiling, model training, or sale.
+- **Network and security data:** the host and reverse proxy necessarily process IP addresses,
+  timestamps, routes, response status, and rate-limit state to deliver and protect the service.
+  Application logs must follow the minimization rules below.
+
+## Recipient categories
+
+- The selected University service receives the credentials and requests needed to create and use
+  its own authenticated session.
+- The compatible ChatGPT, Codex, or MCP client receives only the bounded result requested by the
+  user. Credentials, cookies, OAuth artifacts, and authenticated portal HTML are excluded.
+- The deployment's infrastructure providers may process encrypted traffic metadata and stored
+  encrypted state as necessary to host, proxy, monitor, and back up the service. Operators must
+  identify their actual providers before publishing this policy.
+
+No data is disclosed to advertisers or data brokers.
+
+## Retention
+
+- Submitted passwords exist only for the active authentication request and are never persisted.
+- Pending OAuth authorization requests expire after 10 minutes; authorization codes after 5
+  minutes; access grants after 1 hour; refresh grants after 30 days or earlier revocation.
+- Upstream sessions expire after at most 8 hours or earlier disconnect, OAuth revocation, upstream
+  expiry, corruption, or key rotation. Mail sessions are always memory-only.
+- Requested tool results, documents, and PPI archives are not retained in an application-level
+  result cache. The receiving client controls any conversation-side retention after delivery.
+- Rate-limit entries expire with their five-minute window. Production proxy and operational log
+  retention must be configured and disclosed by the deployment operator before public use.
+- Dynamic OAuth client metadata may remain while that client is supported; it contains client
+  configuration rather than University credentials or student records.
+
 ## Public requests
 
 Anonymous tools query already-public University of Tuebingen services through
@@ -45,7 +99,10 @@ index.
 
 ## Logs
 
-Credentials, OAuth tokens, upstream cookies, portal HTML, signed URLs, document contents, and private tool payloads must not be logged. Operational logs may contain route/tool name, duration, outcome class, and a non-reversible rotating user pseudonym in a future observability layer.
+Credentials, OAuth tokens, upstream cookies, portal HTML, signed URLs, document contents, and
+private tool payloads must not be logged. Operational logs may contain route/tool name, duration,
+outcome class, and a non-reversible rotating user pseudonym. This release does not include
+advertising, analytics, or a user-behavior profiling layer.
 
 ## User controls
 
@@ -53,4 +110,5 @@ Use the inline disconnect action or the fallback link returned by
 `alma_connection_status` to remove Alma state. Removing or revoking a plugin connection
 removes the upstream sessions covered by that token's scopes. Rotating the session encryption
 key makes existing records inaccessible and requires every user to relink. For security or privacy concerns, use the private reporting channel in
-[SECURITY.md](SECURITY.md).
+[SECURITY.md](SECURITY.md). Product and privacy support channels are listed in
+[SUPPORT.md](SUPPORT.md).
