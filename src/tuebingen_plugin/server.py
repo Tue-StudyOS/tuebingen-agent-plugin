@@ -1,28 +1,35 @@
 from __future__ import annotations
 
+from secrets import token_bytes
 from typing import cast
 
 from mcp.server import MCPServer
 from mcp.server.auth.middleware.auth_context import AuthContextMiddleware
 from mcp.server.auth.middleware.bearer_auth import BearerAuthBackend
-from mcp.server.auth.provider import TokenVerifier
-from mcp.server.auth.routes import create_protected_resource_routes
+from mcp.server.auth.provider import ProviderTokenVerifier, TokenVerifier
+from mcp.server.auth.routes import create_auth_routes, create_protected_resource_routes
+from mcp.server.auth.settings import ClientRegistrationOptions, RevocationOptions
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import AnyHttpUrl
 from starlette.middleware.authentication import AuthenticationMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import BaseRoute, Route
 from starlette.types import ASGIApp
 from tue_api_wrapper.client import AlmaClient  # type: ignore[import-untyped]
 
+from tuebingen_plugin.alma_login import ClientFactory
 from tuebingen_plugin.alma_tools import ALMA_TOOL_NAMES, register_alma_tools
-from tuebingen_plugin.auth import Auth0TokenVerifier
 from tuebingen_plugin.config import Settings
 from tuebingen_plugin.connection_intents import ConnectionIntentRegistry
-from tuebingen_plugin.connection_routes import ClientFactory, connection_routes
+from tuebingen_plugin.connection_routes import connection_routes
+from tuebingen_plugin.oauth_provider import SelfHostedOAuthProvider
+from tuebingen_plugin.oauth_routes import alma_oauth_routes
+from tuebingen_plugin.oauth_store import EncryptedSQLiteOAuthStore, InMemoryOAuthStore
 from tuebingen_plugin.protected_tools import ProtectedToolAuthMiddleware
 from tuebingen_plugin.public_tools import PublicClientFactory, register_public_tools
+from tuebingen_plugin.request_limits import RequestBodyLimitMiddleware
 from tuebingen_plugin.session_store import EncryptedSQLiteSessionStore
 from tuebingen_plugin.sessions import AlmaSessionRegistry
 
@@ -36,12 +43,12 @@ def create_app(
 ) -> ASGIApp:
     config = settings or Settings()  # type: ignore[call-arg]
     client_factory = alma_client_factory or cast(ClientFactory, AlmaClient)
-    if config.alma_session_database_path is not None:
-        encryption_key = config.session_encryption_key
+    encryption_key = config.state_key
+    if config.state_database_path is not None:
         if encryption_key is None:  # guarded by Settings validation
             raise RuntimeError("session encryption key is missing")
         store = EncryptedSQLiteSessionStore(
-            config.alma_session_database_path,
+            config.state_database_path,
             encryption_key=encryption_key,
         )
         sessions = AlmaSessionRegistry(
@@ -51,6 +58,17 @@ def create_app(
         )
     else:
         sessions = AlmaSessionRegistry(config.alma_session_ttl_seconds)
+    subject_key = encryption_key or token_bytes(32)
+    oauth_store = (
+        EncryptedSQLiteOAuthStore(config.state_database_path, encryption_key=subject_key)
+        if config.state_database_path is not None
+        else InMemoryOAuthStore()
+    )
+    provider = SelfHostedOAuthProvider(
+        issuer_url=config.issuer,
+        resource_url=config.resource_url,
+        store=oauth_store,
+    )
     intents = ConnectionIntentRegistry(config.connection_intent_ttl_seconds)
 
     server = MCPServer(
@@ -78,9 +96,24 @@ def create_app(
     async def health(_: Request) -> JSONResponse:
         return JSONResponse({"status": "ok"}, headers={"Cache-Control": "no-store"})
 
-    resource_url = AnyHttpUrl(f"{str(config.public_base_url).rstrip('/')}/mcp")
+    resource_url = AnyHttpUrl(config.resource_url)
     authorization_server = AnyHttpUrl(config.issuer)
     public_routes: list[BaseRoute] = [Route("/healthz", health, methods=["GET"])]
+    public_routes.extend(
+        create_auth_routes(
+            provider,
+            issuer_url=config.public_base_url,
+            service_documentation_url=AnyHttpUrl(
+                "https://github.com/Tue-StudyOS/tuebingen-agent-plugin"
+            ),
+            client_registration_options=ClientRegistrationOptions(
+                enabled=True,
+                valid_scopes=["alma:read"],
+                default_scopes=["alma:read"],
+            ),
+            revocation_options=RevocationOptions(enabled=True),
+        )
+    )
     public_routes.extend(
         create_protected_resource_routes(
             resource_url=resource_url,
@@ -93,6 +126,15 @@ def create_app(
         )
     )
     public_routes.extend(
+        alma_oauth_routes(
+            config,
+            provider=provider,
+            sessions=sessions,
+            client_factory=client_factory,
+            subject_key=subject_key,
+        )
+    )
+    public_routes.extend(
         connection_routes(
             config,
             intents=intents,
@@ -102,7 +144,7 @@ def create_app(
     )
     app.router.routes = [*public_routes, *app.router.routes]
 
-    verifier = token_verifier or Auth0TokenVerifier(config)
+    verifier = token_verifier or ProviderTokenVerifier(provider)
     authenticated_context = AuthContextMiddleware(cast(ASGIApp, app))
     protected_tools = ProtectedToolAuthMiddleware(
         authenticated_context,
@@ -113,7 +155,9 @@ def create_app(
             "/.well-known/oauth-protected-resource/mcp"
         ),
     )
-    return AuthenticationMiddleware(
+    authenticated = AuthenticationMiddleware(
         protected_tools,
         backend=BearerAuthBackend(verifier),
     )
+    limited = RequestBodyLimitMiddleware(authenticated)
+    return TrustedHostMiddleware(limited, allowed_hosts=list(config.hosts))

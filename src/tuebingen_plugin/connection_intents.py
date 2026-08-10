@@ -50,6 +50,14 @@ class ConnectionIntentRegistry:
             return intent
 
     def consume(self, state: str, csrf_token: str, *, purpose: str) -> ConnectionIntent:
+        intent = self.verify(state, csrf_token, purpose=purpose)
+        with self._lock:
+            current = self._entries.pop(state, None)
+        if current is not intent:
+            raise PluginError("invalid_request", "This connection link was already used.")
+        return intent
+
+    def verify(self, state: str, csrf_token: str, *, purpose: str) -> ConnectionIntent:
         intent = self.peek(state)
         if intent.purpose != purpose or not secrets.compare_digest(
             intent.csrf_token, csrf_token
@@ -57,8 +65,4 @@ class ConnectionIntentRegistry:
             raise PluginError(
                 "invalid_request", "The connection request could not be verified."
             )
-        with self._lock:
-            current = self._entries.pop(state, None)
-        if current is not intent:
-            raise PluginError("invalid_request", "This connection link was already used.")
         return intent

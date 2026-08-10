@@ -13,16 +13,12 @@ def test_settings_require_https_public_url() -> None:
     with pytest.raises(ValidationError):
         Settings(
             public_base_url="http://plugin.example",
-            auth0_issuer="https://auth.example/",
-            auth0_audience="https://plugin.example/mcp",
         )
 
 
 def test_settings_normalize_security_lists() -> None:
     settings = Settings(
         public_base_url="https://plugin.example/",
-        auth0_issuer="https://auth.example/",
-        auth0_audience="https://plugin.example/mcp",
         allowed_hosts="plugin.example, localhost",
         allowed_origins="https://plugin.example,https://chatgpt.com",
     )
@@ -36,8 +32,6 @@ def test_settings_normalize_security_lists() -> None:
 def test_persistent_sessions_require_database_and_32_byte_key() -> None:
     values = {
         "public_base_url": "https://plugin.example/",
-        "auth0_issuer": "https://auth.example/",
-        "auth0_audience": "https://plugin.example/mcp",
     }
 
     with pytest.raises(ValidationError, match="configured together"):
@@ -51,9 +45,9 @@ def test_persistent_sessions_require_database_and_32_byte_key() -> None:
 
     settings = Settings(
         **values,
-        alma_session_database_path="/data/sessions.sqlite3",
-        alma_session_encryption_key=urlsafe_b64encode(b"k" * 32).decode("ascii"),
+        state_database_path="/data/sessions.sqlite3",
+        state_encryption_key=urlsafe_b64encode(b"k" * 32).decode("ascii"),
     )
 
-    assert settings.alma_session_database_path == Path("/data/sessions.sqlite3")
-    assert settings.session_encryption_key == b"k" * 32
+    assert settings.state_database_path == Path("/data/sessions.sqlite3")
+    assert settings.state_key == b"k" * 32

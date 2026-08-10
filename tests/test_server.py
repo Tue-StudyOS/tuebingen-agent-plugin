@@ -44,8 +44,6 @@ class _PublicClient:
 def _settings() -> Settings:
     return Settings(
         public_base_url="https://plugin.example",
-        auth0_issuer="https://auth.example/",
-        auth0_audience="https://plugin.example/mcp",
         allowed_hosts="plugin.example,testserver",
         allowed_origins="https://plugin.example",
     )
@@ -62,8 +60,31 @@ def test_health_and_oauth_resource_metadata_are_public() -> None:
     assert health.json() == {"status": "ok"}
     assert metadata.status_code == 200
     assert metadata.json()["resource"] == "https://plugin.example/mcp"
-    assert metadata.json()["authorization_servers"] == ["https://auth.example/"]
+    assert metadata.json()["authorization_servers"] == ["https://plugin.example/"]
     assert metadata.json()["scopes_supported"] == ["alma:read"]
+
+
+def test_all_routes_reject_untrusted_host_header() -> None:
+    app = create_app(_settings(), public_client_factory=_PublicClient)
+
+    with TestClient(app, base_url="https://attacker.example") as client:
+        response = client.get("/healthz")
+
+    assert response.status_code == 400
+
+
+def test_oauth_endpoints_reject_oversized_request_body() -> None:
+    app = create_app(_settings(), public_client_factory=_PublicClient)
+
+    with TestClient(app, base_url="https://plugin.example") as client:
+        response = client.post(
+            "/register",
+            content=b"x" * (64 * 1024 + 1),
+            headers={"Content-Type": "application/json"},
+        )
+
+    assert response.status_code == 413
+    assert response.json() == {"error": "request_too_large"}
 
 
 def test_streamable_http_initializes_and_lists_public_and_alma_tools() -> None:

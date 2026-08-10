@@ -48,8 +48,6 @@ class _PersistentAlmaClient:
 def test_linked_alma_session_survives_app_restart(tmp_path: Path) -> None:
     settings = Settings(
         public_base_url="https://plugin.example",
-        auth0_issuer="https://auth.example/",
-        auth0_audience="https://plugin.example/mcp",
         allowed_hosts="plugin.example,testserver",
         allowed_origins="https://plugin.example",
         alma_session_database_path=tmp_path / "sessions.sqlite3",

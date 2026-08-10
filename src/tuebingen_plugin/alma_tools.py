@@ -27,6 +27,7 @@ from tuebingen_plugin.errors import PluginError
 from tuebingen_plugin.progress import derive_academic_progress
 from tuebingen_plugin.serialization import response_envelope, serialize
 from tuebingen_plugin.sessions import AlmaSessionRegistry
+from tuebingen_plugin.ui import WIDGET_URI, register_student_data_widget
 
 ALMA_TOOL_NAMES = (
     "alma_connection_status",
@@ -39,7 +40,11 @@ ALMA_TOOL_NAMES = (
     "alma_get_document",
 )
 
-_OAUTH = {"securitySchemes": [{"type": "oauth2", "scopes": ["alma:read"]}]}
+_OAUTH = {
+    "securitySchemes": [{"type": "oauth2", "scopes": ["alma:read"]}],
+    "ui": {"resourceUri": WIDGET_URI},
+    "openai/outputTemplate": WIDGET_URI,
+}
 _READ_ONLY = ToolAnnotations(
     read_only_hint=True,
     destructive_hint=False,
@@ -75,6 +80,9 @@ def register_alma_tools(
     intents: ConnectionIntentRegistry,
     token_provider: TokenProvider = get_access_token,
 ) -> None:
+    origin = str(settings.public_base_url).rstrip("/")
+    register_student_data_widget(server, settings)
+
     def resolve() -> tuple[str, AlmaReadClient]:
         identity = require_identity(token_provider(), "alma:read")
         return identity.subject, cast(AlmaReadClient, sessions.get(identity.subject))
@@ -103,7 +111,18 @@ def register_alma_tools(
             else:
                 intent = intents.issue(identity.subject, purpose="connect")
                 status["connection_url"] = _url(settings, "/connect/alma", intent.state)
-            return _success(status)
+            action = "/disconnect/alma" if status["connected"] else "/connect/alma"
+            return _success(
+                status,
+                meta={
+                    "tuebingen/connection": {
+                        "action_url": f"{origin}{action}",
+                        "state": intent.state,
+                        "csrf_token": intent.csrf_token,
+                        "channel": "widget",
+                    }
+                },
+            )
         except PluginError as error:
             return _failure(error)
 
@@ -224,10 +243,13 @@ async def _data_result(operation: Operation) -> CallToolResult:
         )
 
 
-def _success(payload: dict[str, Any]) -> CallToolResult:
+def _success(
+    payload: dict[str, Any], *, meta: dict[str, Any] | None = None
+) -> CallToolResult:
     return CallToolResult(
         content=[TextContent(type="text", text=json.dumps(payload, ensure_ascii=False))],
         structured_content=payload,
+        _meta=meta,
     )
 
 

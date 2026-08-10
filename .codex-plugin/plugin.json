@@ -1,6 +1,6 @@
 {
   "name": "tuebingen-agent-plugin",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Read-only public campus and opt-in Alma workflows for the University of Tuebingen.",
   "author": {
     "name": "Tue-StudyOS",

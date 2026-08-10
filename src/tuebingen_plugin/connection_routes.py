@@ -1,15 +1,15 @@
 from __future__ import annotations
 
-from collections.abc import Callable
 from html import escape
-from typing import Protocol, cast
+from typing import cast
+from urllib.parse import urlparse
 
-import anyio
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, Response
 from starlette.routing import BaseRoute, Route
 from tue_api_wrapper.client import AlmaClient  # type: ignore[import-untyped]
 
+from tuebingen_plugin.alma_login import ClientFactory, authenticate_alma, close_alma
 from tuebingen_plugin.config import Settings
 from tuebingen_plugin.connection_intents import ConnectionIntent, ConnectionIntentRegistry
 from tuebingen_plugin.errors import PluginError
@@ -17,6 +17,11 @@ from tuebingen_plugin.rate_limit import AttemptLimiter
 from tuebingen_plugin.sessions import AlmaSessionRegistry
 
 _CSRF_COOKIE = "alma_csrf"
+_WIDGET_CORS_HEADERS = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+}
 _SECURITY_HEADERS = {
     "Cache-Control": "no-store",
     "Content-Security-Policy": (
@@ -26,17 +31,6 @@ _SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
 }
-
-
-class AlmaConnectionClient(Protocol):
-    session: object
-
-    def login(self, username: str, password: str) -> object: ...
-
-    def fetch_account_profile(self) -> object: ...
-
-
-ClientFactory = Callable[[], AlmaConnectionClient]
 
 
 def connection_routes(
@@ -54,49 +48,67 @@ def connection_routes(
         return _form_response(request, intents, purpose="connect", heading="Connect Alma")
 
     async def connect(request: Request) -> Response:
-        if not _valid_origin(request, settings):
-            return _message("Request rejected.", 403)
-        client_key = request.client.host if request.client is not None else "unknown"
-        if not attempt_limiter.allow(client_key):
-            return _message("Too many connection attempts. Try again later.", 429)
+        widget = False
         try:
             form = await request.form()
+            widget = _form_value(form.get("channel")) == "widget"
+        except Exception:
+            return _message("Request rejected.", 400)
+        if not _valid_request_origin(request, settings, widget=widget):
+            return _message("Request rejected.", 403, cors=widget)
+        client_key = request.client.host if request.client is not None else "unknown"
+        if not attempt_limiter.allow(client_key):
+            return _message(
+                "Too many connection attempts. Try again later.", 429, cors=widget
+            )
+        try:
             state = _form_value(form.get("state"))
             csrf = _form_value(form.get("csrf_token"))
-            if request.cookies.get(_CSRF_COOKIE) != csrf:
+            cookie_csrf = request.cookies.get(_CSRF_COOKIE)
+            if not widget and cookie_csrf != csrf:
                 raise PluginError(
                     "invalid_request", "The connection request could not be verified."
                 )
-            intent = intents.consume(state, csrf, purpose="connect")
+            intent = intents.verify(state, csrf, purpose="connect")
             username = _form_value(form.get("username"))
             password = _form_value(form.get("password"))
             if not username or not password:
                 raise PluginError("invalid_request", "Username and password are required.")
         except PluginError as error:
-            return _message(error.message, 400)
+            return _message(error.message, 400, cors=widget)
 
         client = factory()
         try:
-            await anyio.to_thread.run_sync(_authenticate, client, username, password)
+            await authenticate_alma(client, username, password)
         except Exception:
-            _close(client)
+            close_alma(client)
             return _message(
-                "Alma could not be connected. Check the credentials and try again.", 401
+                "Alma could not be connected. Check the credentials and try again.",
+                401,
+                cors=widget,
             )
         finally:
             del username, password
+        try:
+            intents.consume(intent.state, intent.csrf_token, purpose="connect")
+        except PluginError as error:
+            close_alma(client)
+            return _message(error.message, 400, cors=widget)
         attempt_limiter.clear(client_key)
         try:
             sessions.put(intent.subject, client)
         except PluginError:
-            _close(client)
+            close_alma(client)
             return _message(
                 "Alma authenticated, but the secure session could not be stored. "
                 "Try again later.",
                 503,
+                cors=widget,
             )
         return _message(
-            "Alma connected. You can close this page and return to the agent.", 200
+            "Alma connected. You can close this page and return to the agent.",
+            200,
+            cors=widget,
         )
 
     async def disconnect_form(request: Request) -> Response:
@@ -105,27 +117,37 @@ def connection_routes(
         )
 
     async def disconnect(request: Request) -> Response:
-        if not _valid_origin(request, settings):
-            return _message("Request rejected.", 403)
+        widget = False
         try:
             form = await request.form()
+            widget = _form_value(form.get("channel")) == "widget"
+            if not _valid_request_origin(request, settings, widget=widget):
+                return _message("Request rejected.", 403, cors=widget)
             state = _form_value(form.get("state"))
             csrf = _form_value(form.get("csrf_token"))
-            if request.cookies.get(_CSRF_COOKIE) != csrf:
+            cookie_csrf = request.cookies.get(_CSRF_COOKIE)
+            if not widget and cookie_csrf != csrf:
                 raise PluginError(
                     "invalid_request", "The disconnect request could not be verified."
                 )
             intent = intents.consume(state, csrf, purpose="disconnect")
         except PluginError as error:
-            return _message(error.message, 400)
+            return _message(error.message, 400, cors=widget)
         sessions.disconnect(intent.subject)
-        return _message("Alma disconnected. The encrypted session was removed.", 200)
+        return _message(
+            "Alma disconnected. The encrypted session was removed.", 200, cors=widget
+        )
+
+    async def widget_preflight(_: Request) -> Response:
+        return Response(status_code=204, headers=_WIDGET_CORS_HEADERS)
 
     return [
         Route("/connect/alma", connect_form, methods=["GET"]),
         Route("/connect/alma", connect, methods=["POST"]),
+        Route("/connect/alma", widget_preflight, methods=["OPTIONS"]),
         Route("/disconnect/alma", disconnect_form, methods=["GET"]),
         Route("/disconnect/alma", disconnect, methods=["POST"]),
+        Route("/disconnect/alma", widget_preflight, methods=["OPTIONS"]),
     ]
 
 
@@ -180,25 +202,19 @@ def _form_html(intent: ConnectionIntent, *, purpose: str, heading: str) -> str:
     )
 
 
-def _authenticate(client: AlmaConnectionClient, username: str, password: str) -> None:
-    client.login(username, password)
-    client.fetch_account_profile()
-
-
-def _valid_origin(request: Request, settings: Settings) -> bool:
-    return request.headers.get("origin") in settings.origins
+def _valid_request_origin(request: Request, settings: Settings, *, widget: bool) -> bool:
+    origin = request.headers.get("origin", "")
+    if not widget:
+        return origin in settings.origins
+    parsed = urlparse(origin)
+    return parsed.scheme == "https" and bool(parsed.netloc)
 
 
 def _form_value(value: object) -> str:
     return value if isinstance(value, str) else ""
 
 
-def _message(message: str, status_code: int) -> HTMLResponse:
+def _message(message: str, status_code: int, *, cors: bool = False) -> HTMLResponse:
     body = f"<!doctype html><html><body><main><p>{escape(message)}</p></main></body></html>"
-    return HTMLResponse(body, status_code=status_code, headers=_SECURITY_HEADERS)
-
-
-def _close(client: AlmaConnectionClient) -> None:
-    close = getattr(client.session, "close", None)
-    if callable(close):
-        close()
+    headers = {**_SECURITY_HEADERS, **(_WIDGET_CORS_HEADERS if cors else {})}
+    return HTMLResponse(body, status_code=status_code, headers=headers)

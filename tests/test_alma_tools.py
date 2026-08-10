@@ -77,8 +77,6 @@ class _Client:
 def _settings() -> Settings:
     return Settings(
         public_base_url="https://plugin.example",
-        auth0_issuer="https://auth.example/",
-        auth0_audience="https://plugin.example/mcp",
     )
 
 
@@ -116,12 +114,29 @@ async def test_alma_tools_advertise_oauth_and_read_only(
     assert set(tools) == set(ALMA_TOOL_NAMES)
     for tool in tools.values():
         assert tool.description
-        assert tool.meta == {
-            "securitySchemes": [{"type": "oauth2", "scopes": ["alma:read"]}]
-        }
+        assert tool.meta["securitySchemes"] == [{"type": "oauth2", "scopes": ["alma:read"]}]
         assert tool.annotations is not None
         assert tool.annotations.read_only_hint is True
         assert tool.annotations.destructive_hint is False
+
+    ui_tools = {
+        "alma_connection_status",
+        "alma_profile",
+        "alma_timetable",
+        "alma_academic_progress",
+        "alma_exams",
+        "alma_enrolments",
+        "alma_list_documents",
+        "alma_get_document",
+    }
+    for name in ui_tools:
+        assert tools[name].meta["ui"] == {
+            "resourceUri": "ui://tuebingen/student-data-v1.html"
+        }
+        assert (
+            tools[name].meta["openai/outputTemplate"]
+            == "ui://tuebingen/student-data-v1.html"
+        )
 
 
 @pytest.mark.asyncio
@@ -138,6 +153,14 @@ async def test_connection_status_prompts_for_browser_link(
     assert result.structured_content["connection_url"].startswith(
         "https://plugin.example/connect/alma?state="
     )
+    assert result.meta is not None
+    handoff = result.meta["tuebingen/connection"]
+    assert handoff["action_url"] == "https://plugin.example/connect/alma"
+    assert handoff["state"]
+    assert handoff["csrf_token"]
+    assert handoff["state"] in result.structured_content["connection_url"]
+    assert handoff["csrf_token"] not in str(result.structured_content)
+    assert handoff["csrf_token"] not in str(result.content)
 
 
 @pytest.mark.asyncio

@@ -1,0 +1,288 @@
+from __future__ import annotations
+
+from collections.abc import Callable
+from secrets import token_urlsafe
+from time import time
+from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
+
+from mcp.server.auth.provider import (
+    AccessToken,
+    AuthorizationCode,
+    AuthorizationParams,
+    AuthorizeError,
+    IdentityAssertionParams,
+    RefreshToken,
+    TokenError,
+)
+from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
+from pydantic import AnyUrl, BaseModel
+
+from tuebingen_plugin.oauth_store import OAuthStore
+
+_SCOPE = "alma:read"
+
+
+class PendingAuthorization(BaseModel):
+    client_id: str
+    state: str | None
+    scopes: list[str]
+    code_challenge: str
+    redirect_uri: AnyUrl
+    redirect_uri_provided_explicitly: bool
+    resource: str
+
+
+class AlmaAuthorizationCode(AuthorizationCode):
+    subject: str
+
+
+class AlmaAccessToken(AccessToken):
+    subject: str
+    family_id: str
+
+
+class AlmaRefreshToken(RefreshToken):
+    subject: str
+    resource: str
+    family_id: str
+
+
+class SelfHostedOAuthProvider:
+    """Opaque OAuth 2.1 artifacts backed by the project-owned secure store."""
+
+    def __init__(
+        self,
+        *,
+        issuer_url: str,
+        resource_url: str,
+        store: OAuthStore,
+        clock: Callable[[], float] = time,
+        pending_ttl_seconds: int = 10 * 60,
+        code_ttl_seconds: int = 5 * 60,
+        access_ttl_seconds: int = 60 * 60,
+        refresh_ttl_seconds: int = 30 * 24 * 60 * 60,
+    ) -> None:
+        self._issuer = issuer_url.rstrip("/")
+        self._resource = resource_url.rstrip("/")
+        self._store = store
+        self._clock = clock
+        self._pending_ttl = pending_ttl_seconds
+        self._code_ttl = code_ttl_seconds
+        self._access_ttl = access_ttl_seconds
+        self._refresh_ttl = refresh_ttl_seconds
+
+    async def get_client(self, client_id: str) -> OAuthClientInformationFull | None:
+        record = self._store.get("client", client_id)
+        if record is None:
+            return None
+        return OAuthClientInformationFull.model_validate(record.payload)
+
+    async def register_client(self, client_info: OAuthClientInformationFull) -> None:
+        if not client_info.client_id:
+            raise ValueError("registered OAuth clients require a client_id")
+        self._store.put(
+            "client", client_info.client_id, client_info.model_dump(mode="json")
+        )
+
+    async def authorize(
+        self, client: OAuthClientInformationFull, params: AuthorizationParams
+    ) -> str:
+        if not client.client_id:
+            raise AuthorizeError("invalid_request", "OAuth client is missing an ID")
+        resource = (params.resource or self._resource).rstrip("/")
+        if resource != self._resource:
+            raise AuthorizeError("invalid_request", "Unsupported resource indicator")
+        scopes = params.scopes or [_SCOPE]
+        if any(scope != _SCOPE for scope in scopes):
+            raise AuthorizeError("invalid_scope", "Only alma:read is supported")
+        request_id = _opaque()
+        pending = PendingAuthorization(
+            client_id=client.client_id,
+            state=params.state,
+            scopes=scopes,
+            code_challenge=params.code_challenge,
+            redirect_uri=params.redirect_uri,
+            redirect_uri_provided_explicitly=params.redirect_uri_provided_explicitly,
+            resource=self._resource,
+        )
+        self._store.put(
+            "pending",
+            request_id,
+            pending.model_dump(mode="json"),
+            expires_at=self._clock() + self._pending_ttl,
+        )
+        return f"{self._issuer}/oauth/alma?{urlencode({'request': request_id})}"
+
+    async def load_pending_authorization(
+        self, request_id: str
+    ) -> PendingAuthorization | None:
+        record = self._store.get("pending", request_id)
+        return (
+            PendingAuthorization.model_validate(record.payload)
+            if record is not None
+            else None
+        )
+
+    async def approve_authorization(self, request_id: str, *, subject: str) -> str:
+        pending = await self.load_pending_authorization(request_id)
+        if pending is None or not self._store.delete("pending", request_id):
+            raise AuthorizeError("invalid_request", "Authorization request expired")
+        code_value = _opaque()
+        code = AlmaAuthorizationCode(
+            code=code_value,
+            scopes=pending.scopes,
+            expires_at=self._clock() + self._code_ttl,
+            client_id=pending.client_id,
+            code_challenge=pending.code_challenge,
+            redirect_uri=pending.redirect_uri,
+            redirect_uri_provided_explicitly=pending.redirect_uri_provided_explicitly,
+            resource=pending.resource,
+            subject=subject,
+        )
+        self._store.put(
+            "code",
+            code_value,
+            _without_secret(code, "code"),
+            expires_at=code.expires_at,
+        )
+        return _append_query(
+            str(pending.redirect_uri),
+            code=code_value,
+            state=pending.state,
+            iss=self._issuer,
+        )
+
+    async def load_authorization_code(
+        self, client: OAuthClientInformationFull, authorization_code: str
+    ) -> AlmaAuthorizationCode | None:
+        record = self._store.get("code", authorization_code)
+        if record is None:
+            return None
+        code = AlmaAuthorizationCode.model_validate(
+            {**record.payload, "code": authorization_code}
+        )
+        return code if code.client_id == client.client_id else None
+
+    async def exchange_authorization_code(
+        self, client: OAuthClientInformationFull, authorization_code: AuthorizationCode
+    ) -> OAuthToken:
+        alma_code = AlmaAuthorizationCode.model_validate(authorization_code.model_dump())
+        if client.client_id != alma_code.client_id or not self._store.delete(
+            "code", alma_code.code
+        ):
+            raise TokenError("invalid_grant", "Authorization code was already used")
+        return self._issue_pair(
+            client_id=alma_code.client_id,
+            subject=alma_code.subject,
+            scopes=alma_code.scopes,
+            resource=alma_code.resource or self._resource,
+        )
+
+    async def load_refresh_token(
+        self, client: OAuthClientInformationFull, refresh_token: str
+    ) -> AlmaRefreshToken | None:
+        record = self._store.get("refresh", refresh_token)
+        if record is None:
+            return None
+        loaded = AlmaRefreshToken.model_validate({**record.payload, "token": refresh_token})
+        return loaded if loaded.client_id == client.client_id else None
+
+    async def exchange_refresh_token(
+        self,
+        client: OAuthClientInformationFull,
+        refresh_token: RefreshToken,
+        scopes: list[str],
+    ) -> OAuthToken:
+        alma_refresh = AlmaRefreshToken.model_validate(refresh_token.model_dump())
+        if client.client_id != alma_refresh.client_id:
+            raise TokenError("invalid_grant", "Refresh token client mismatch")
+        if self._store.delete_family(alma_refresh.family_id) == 0:
+            raise TokenError("invalid_grant", "Refresh token was already used")
+        return self._issue_pair(
+            client_id=alma_refresh.client_id,
+            subject=alma_refresh.subject,
+            scopes=scopes,
+            resource=alma_refresh.resource,
+        )
+
+    async def load_access_token(self, token: str) -> AlmaAccessToken | None:
+        record = self._store.get("access", token)
+        if record is None:
+            return None
+        return AlmaAccessToken.model_validate({**record.payload, "token": token})
+
+    async def revoke_token(self, token: AccessToken | RefreshToken) -> None:
+        family_id = getattr(token, "family_id", None)
+        if isinstance(family_id, str):
+            self._store.delete_family(family_id)
+
+    async def exchange_identity_assertion(
+        self,
+        client: OAuthClientInformationFull,
+        params: IdentityAssertionParams,
+    ) -> OAuthToken:
+        del client, params
+        raise TokenError("unsupported_grant_type", "Identity assertions are not supported")
+
+    def _issue_pair(
+        self, *, client_id: str, subject: str, scopes: list[str], resource: str
+    ) -> OAuthToken:
+        now = int(self._clock())
+        family = _opaque()
+        access_value = _opaque()
+        refresh_value = _opaque()
+        access = AlmaAccessToken(
+            token=access_value,
+            client_id=client_id,
+            scopes=scopes,
+            expires_at=now + self._access_ttl,
+            resource=resource,
+            subject=subject,
+            family_id=family,
+        )
+        refresh = AlmaRefreshToken(
+            token=refresh_value,
+            client_id=client_id,
+            scopes=scopes,
+            expires_at=now + self._refresh_ttl,
+            subject=subject,
+            resource=resource,
+            family_id=family,
+        )
+        self._store.put(
+            "access",
+            access_value,
+            _without_secret(access, "token"),
+            expires_at=access.expires_at,
+            family=family,
+        )
+        self._store.put(
+            "refresh",
+            refresh_value,
+            _without_secret(refresh, "token"),
+            expires_at=refresh.expires_at,
+            family=family,
+        )
+        return OAuthToken(
+            access_token=access_value,
+            expires_in=self._access_ttl,
+            scope=" ".join(scopes),
+            refresh_token=refresh_value,
+        )
+
+
+def _opaque() -> str:
+    return token_urlsafe(32)
+
+
+def _without_secret(model: BaseModel, field: str) -> dict[str, object]:
+    return model.model_dump(mode="json", exclude={field})
+
+
+def _append_query(url: str, **params: str | None) -> str:
+    parsed = urlparse(url)
+    query = [
+        (key, value) for key, values in parse_qs(parsed.query).items() for value in values
+    ]
+    query.extend((key, value) for key, value in params.items() if value is not None)
+    return urlunparse(parsed._replace(query=urlencode(query)))
