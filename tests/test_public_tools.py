@@ -6,6 +6,8 @@ from typing import Any
 import pytest
 from mcp.server import MCPServer
 
+from tuebingen_plugin.campus_tools import CAMPUS_TOOL_NAMES
+from tuebingen_plugin.campus_ui import CAMPUS_WIDGET_URI
 from tuebingen_plugin.public_client import PublicClientFactory
 from tuebingen_plugin.public_tools import PUBLIC_TOOL_NAMES, register_public_tools
 
@@ -67,9 +69,15 @@ async def test_registers_only_declared_anonymous_read_only_tools(server: MCPServ
     tools = {tool.name: tool for tool in await server.list_tools()}
 
     assert set(tools) == set(PUBLIC_TOOL_NAMES)
-    for tool in tools.values():
+    for name, tool in tools.items():
         assert tool.description
-        assert tool.meta == {"securitySchemes": [{"type": "noauth"}]}
+        assert tool.meta is not None
+        assert tool.meta["securitySchemes"] == [{"type": "noauth"}]
+        if name in CAMPUS_TOOL_NAMES:
+            assert tool.meta["ui"] == {"resourceUri": CAMPUS_WIDGET_URI}
+            assert tool.meta["openai/outputTemplate"] == CAMPUS_WIDGET_URI
+        else:
+            assert "ui" not in tool.meta
         assert tool.annotations is not None
         assert tool.annotations.read_only_hint is True
         assert tool.annotations.destructive_hint is False

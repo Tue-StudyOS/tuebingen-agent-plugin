@@ -24,6 +24,7 @@ from tue_api_wrapper.moodle_client import MoodleClient  # type: ignore[import-un
 
 from tuebingen_plugin.alma_login import ClientFactory, authenticate_alma
 from tuebingen_plugin.alma_tools import register_alma_tools
+from tuebingen_plugin.campus_ui import register_campus_widget
 from tuebingen_plugin.config import Settings
 from tuebingen_plugin.connection_intents import ConnectionIntentRegistry
 from tuebingen_plugin.connection_routes import connection_routes
@@ -128,6 +129,7 @@ def create_app(
             "university credentials in chat or infer grades, credits, or completion."
         ),
     )
+    register_campus_widget(server, config)
     register_public_tools(server, client_factory=public_client_factory)
     register_alma_tools(server, settings=config, sessions=sessions, intents=intents)
     register_ilias_tools(

@@ -5,6 +5,7 @@ from typing import Annotated, Any
 from mcp.server import MCPServer
 from pydantic import Field
 
+from tuebingen_plugin.campus_ui import CAMPUS_UI_META
 from tuebingen_plugin.public_client import (
     NOAUTH,
     READ_ONLY,
@@ -64,7 +65,7 @@ def register_campus_tools(
             "Read one published canteen location and its menu for an optional date."
         ),
         annotations=READ_ONLY,
-        meta=NOAUTH,
+        meta={**NOAUTH, **CAMPUS_UI_META},
         structured_output=True,
     )
     async def canteen(canteen_id: int, menu_date: str | None = None) -> dict[str, Any]:
@@ -79,7 +80,7 @@ def register_campus_tools(
         title="Search University buildings",
         description="Search the official building directory by title and campus map area.",
         annotations=READ_ONLY,
-        meta=NOAUTH,
+        meta={**NOAUTH, **CAMPUS_UI_META},
         structured_output=True,
     )
     async def buildings(
@@ -96,7 +97,7 @@ def register_campus_tools(
             "Read official address, map, and coordinate details for one building path."
         ),
         annotations=READ_ONLY,
-        meta=NOAUTH,
+        meta={**NOAUTH, **CAMPUS_UI_META},
         structured_output=True,
     )
     async def building(path: str) -> dict[str, Any]:
@@ -110,7 +111,7 @@ def register_campus_tools(
         title="Search public study rooms",
         description="Search publicly visible University Library room resources.",
         annotations=READ_ONLY,
-        meta=NOAUTH,
+        meta={**NOAUTH, **CAMPUS_UI_META},
         structured_output=True,
     )
     async def room_resources(
@@ -129,7 +130,7 @@ def register_campus_tools(
         title="Read one public study room",
         description="Read details and services for one publicly visible room resource.",
         annotations=READ_ONLY,
-        meta=NOAUTH,
+        meta={**NOAUTH, **CAMPUS_UI_META},
         structured_output=True,
     )
     async def room_resource(slug: str) -> dict[str, Any]:
@@ -141,7 +142,7 @@ def register_campus_tools(
         title="Read public room availability",
         description="Read published start intervals for one room service and date.",
         annotations=READ_ONLY,
-        meta=NOAUTH,
+        meta={**NOAUTH, **CAMPUS_UI_META},
         structured_output=True,
     )
     async def room_availability(

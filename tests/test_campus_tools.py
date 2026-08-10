@@ -7,6 +7,7 @@ import pytest
 from mcp.server import MCPServer
 
 from tuebingen_plugin.campus_tools import CAMPUS_TOOL_NAMES, register_campus_tools
+from tuebingen_plugin.campus_ui import CAMPUS_WIDGET_URI
 
 
 @dataclass
@@ -105,7 +106,11 @@ async def test_registers_declared_anonymous_read_only_tools(server: MCPServer) -
 
     assert set(tools) == set(CAMPUS_TOOL_NAMES)
     for tool in tools.values():
-        assert tool.meta == {"securitySchemes": [{"type": "noauth"}]}
+        assert tool.meta == {
+            "securitySchemes": [{"type": "noauth"}],
+            "ui": {"resourceUri": CAMPUS_WIDGET_URI},
+            "openai/outputTemplate": CAMPUS_WIDGET_URI,
+        }
         assert tool.annotations is not None
         assert tool.annotations.read_only_hint is True
         assert tool.annotations.destructive_hint is False
