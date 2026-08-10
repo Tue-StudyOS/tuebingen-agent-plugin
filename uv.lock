@@ -1330,7 +1330,7 @@ wheels = [
 
 [[package]]
 name = "tue-api-wrapper"
-version = "0.3.0"
+version = "0.4.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "beautifulsoup4" },
@@ -1342,9 +1342,9 @@ dependencies = [
     { name = "requests" },
     { name = "uvicorn" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/92/89/4ccc6fac296b1274161c9a06c61923f9d73353f94eb681e6dc95d1872f32/tue_api_wrapper-0.3.0.tar.gz", hash = "sha256:ef7673451e70be8b80006b9c5c535806f2b2a05fc9a6f86b56d6b2cf3d31ee19", size = 214861, upload-time = "2026-07-10T22:35:19.407Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/97/71/3e6c73bc56e3ea8f9d6feff6a3bdc8fb049ac9d8612af5657be0d7980494/tue_api_wrapper-0.4.0.tar.gz", hash = "sha256:c577e4387809a546710f35c11a20a330b8495f7af009f1ef5cfd1ffcd1e16d34", size = 223826, upload-time = "2026-08-10T12:56:02.26Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c3/1c/06b8e4e5b63f9fe7479f83d8af9b40046d305c900af24c512c95f3982fd0/tue_api_wrapper-0.3.0-py3-none-any.whl", hash = "sha256:f7f83fa54df659790d0776d2da294540c23f3c76f534bcbafe814b96435ecbc0", size = 229535, upload-time = "2026-07-10T22:35:18.08Z" },
+    { url = "https://files.pythonhosted.org/packages/3e/d1/0ebbb136ec93bc1358a72386990ad5e34404f4c96c5a6be61d4e07db5b6e/tue_api_wrapper-0.4.0-py3-none-any.whl", hash = "sha256:68358ec7cbb035f5c246ce8b72ef7abd1c948c59e55be1a1646b798d6920fe3a", size = 236332, upload-time = "2026-08-10T12:56:00.982Z" },
 ]
 
 [[package]]
@@ -1384,7 +1384,7 @@ requires-dist = [
     { name = "python-multipart", specifier = ">=0.0.20,<1" },
     { name = "requests", specifier = ">=2.32,<3" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.11,<1" },
-    { name = "tue-api-wrapper", specifier = "==0.3.0" },
+    { name = "tue-api-wrapper", specifier = "==0.4.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.34,<1" },
 ]
 provides-extras = ["dev"]

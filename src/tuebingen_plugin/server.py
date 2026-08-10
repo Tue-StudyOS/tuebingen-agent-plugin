@@ -28,6 +28,7 @@ from tuebingen_plugin.campus_ui import register_campus_widget
 from tuebingen_plugin.config import Settings
 from tuebingen_plugin.connection_intents import ConnectionIntentRegistry
 from tuebingen_plugin.connection_routes import connection_routes
+from tuebingen_plugin.discovery_tools import register_private_discovery_tools
 from tuebingen_plugin.ilias_tools import register_ilias_tools
 from tuebingen_plugin.mcp_transport import StatelessMcpTransportMiddleware
 from tuebingen_plugin.moodle_tools import register_moodle_tools
@@ -141,6 +142,13 @@ def create_app(
     )
     register_moodle_tools(
         server, sessions=moodle_sessions, public_base_url=config.public_base_url
+    )
+    register_private_discovery_tools(
+        server,
+        alma_sessions=sessions,
+        ilias_sessions=ilias_sessions,
+        moodle_sessions=moodle_sessions,
+        public_base_url=config.public_base_url,
     )
 
     app = server.streamable_http_app(

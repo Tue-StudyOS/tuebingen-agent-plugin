@@ -6,6 +6,10 @@ from mcp.server import MCPServer
 
 from tuebingen_plugin.campus_tools import CAMPUS_TOOL_NAMES, register_campus_tools
 from tuebingen_plugin.campus_ui import CAMPUS_UI_META
+from tuebingen_plugin.discovery_tools import (
+    DiscoveryServiceFactory,
+    register_public_discovery_tool,
+)
 from tuebingen_plugin.public_catalog_tools import (
     CATALOG_TOOL_NAMES,
     register_public_catalog_tools,
@@ -37,6 +41,7 @@ PUBLIC_TOOL_NAMES = (
     "public_timms_search",
     "public_timms_recording",
     "public_timms_browse",
+    "public_course_discovery",
     *CAMPUS_TOOL_NAMES,
     *CATALOG_TOOL_NAMES,
     *ROOM_SCHEDULE_TOOL_NAMES,
@@ -49,12 +54,17 @@ def register_public_tools(
     server: MCPServer[Any],
     *,
     client_factory: PublicClientFactory | None = None,
+    discovery_service_factory: DiscoveryServiceFactory | None = None,
 ) -> None:
     factory = client_factory or default_public_client_factory()
     register_campus_tools(server, client_factory=factory)
     register_public_catalog_tools(server, client_factory=factory)
     register_public_room_schedule_tools(server, client_factory=factory)
     register_public_media_tools(server, client_factory=factory)
+    if discovery_service_factory is None:
+        register_public_discovery_tool(server)
+    else:
+        register_public_discovery_tool(server, service_factory=discovery_service_factory)
 
     @server.tool(
         name="public_search_modules",

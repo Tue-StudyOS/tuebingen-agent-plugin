@@ -15,7 +15,7 @@ dependencies = [
   "pydantic-settings>=2.7,<3",
   "python-multipart>=0.0.20,<1",
   "requests>=2.32,<3",
-  "tue-api-wrapper==0.3.0",
+  "tue-api-wrapper==0.4.0",
   "uvicorn[standard]>=0.34,<1",
 ]
 

@@ -39,7 +39,7 @@ def server() -> MCPServer:
 async def test_all_public_reads_have_inline_visualization(server: MCPServer) -> None:
     tools = {tool.name: tool for tool in await server.list_tools()}
 
-    assert len(tools) == 34
+    assert len(tools) == 35
     assert set(tools) == set(PUBLIC_TOOL_NAMES)
     for tool in tools.values():
         assert tool.meta is not None
