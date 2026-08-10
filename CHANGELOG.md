@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Adds a cross-service daily-brief skill that reuses the existing service-specific routing,
+  keeps Mail explicitly opt-in, and excludes document and PPI downloads from background reads.
 - Rebrands the public listing as the clearly unofficial Uni Tuebingen StudyOS project with
   original assets and a verified personal publisher identity boundary.
 - Adds the OpenAI domain-verification route, corrected read-only tool annotations, submission
