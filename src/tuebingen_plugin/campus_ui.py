@@ -20,27 +20,25 @@ def campus_widget_html() -> str:
 
 
 def register_campus_widget(server: MCPServer[Any], settings: Settings) -> None:
-    origin = str(settings.public_base_url).rstrip("/")
+    del settings
 
     @server.resource(
         CAMPUS_WIDGET_URI,
         name="tuebingen-campus-logistics",
         title="University of Tuebingen campus logistics",
-        description="Canteen menus, buildings, study rooms, and availability.",
+        description="Campus services, course discovery, and Tuebingen Talks.",
         mime_type=CAMPUS_WIDGET_MIME_TYPE,
         meta={
             "ui": {
                 "prefersBorder": True,
-                "domain": origin,
-                "csp": {"connectDomains": [origin], "resourceDomains": []},
+                "csp": {"connectDomains": [], "resourceDomains": []},
             },
             "openai/widgetDescription": (
-                "University of Tuebingen canteen, building, and room information."
+                "University of Tuebingen campus, course, and Talks information."
             ),
             "openai/widgetPrefersBorder": True,
-            "openai/widgetDomain": origin,
             "openai/widgetCSP": {
-                "connect_domains": [origin],
+                "connect_domains": [],
                 "resource_domains": [],
             },
         },
@@ -67,6 +65,7 @@ _CAMPUS_WIDGET_HTML = r"""<!doctype html>
     .error { color: #b91c1c; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: 9px; }
     .card { border: 1px solid color-mix(in srgb, CanvasText 16%, transparent); border-radius: 10px; padding: 11px; }
+    .talk-card { border: 1px solid color-mix(in srgb, #a51e37 45%, transparent); border-radius: 12px; padding: 13px; }
     .field { display: grid; grid-template-columns: minmax(80px,.6fr) minmax(100px,1.4fr); gap: 8px; padding: 4px 0; }
     .field > span:first-child { color: color-mix(in srgb, CanvasText 62%, transparent); }
     .stack { display: grid; gap: 7px; }
@@ -95,8 +94,8 @@ _CAMPUS_WIDGET_HTML = r"""<!doctype html>
   };
   const replace = (...nodes) => app.replaceChildren(...nodes);
 
-  function link(url) {
-    const node = element("a", url);
+  function link(url, label = url) {
+    const node = element("a", label);
     node.href = url;
     node.onclick = event => {
       if (!window.openai?.openExternal) return;
@@ -165,6 +164,41 @@ _CAMPUS_WIDGET_HTML = r"""<!doctype html>
     return grid;
   }
 
+  function renderTalk(record) {
+    const card = element("article", undefined, "talk-card");
+    card.append(element("h3", record.title || "Untitled talk"));
+    const fields = [
+      ["speaker", record.speaker_name],
+      ["host", record.host ?? record.host_name ?? record.organizer],
+      ["time", record.timestamp],
+      ["location", record.location],
+    ];
+    const series = record.series ?? record.tags?.map(tag => tag?.name).filter(Boolean).join(", ");
+    fields.push(["series", series]);
+    fields.forEach(([key, value]) => { if (value) card.append(scalarRow(key, value)); });
+    card.append(scalarRow("abstract", record.description || "No abstract published."));
+    if (typeof record.source_url === "string" && /^https:\/\//.test(record.source_url)) {
+      const row = element("div", undefined, "field");
+      row.append(element("span", "Official link"), link(record.source_url, "Official talk page"));
+      card.append(row);
+    }
+    return card;
+  }
+
+  function renderTalks(data) {
+    const items = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [data];
+    if (!items.length) return element("p", "No talks found.", "muted");
+    const container = element("div", undefined, "stack");
+    if (!Array.isArray(data) && data?.scope) {
+      const count = Number.isFinite(Number(data.total_hits)) ? ` · ${data.total_hits} result(s)` : "";
+      container.append(element("p", `${friendly(data.scope)} talks${count}`, "muted"));
+    }
+    const grid = element("div", undefined, "grid");
+    items.forEach(item => grid.append(renderTalk(item)));
+    container.append(grid);
+    return container;
+  }
+
   function renderValue(value, compact = false) {
     if (Array.isArray(value)) return renderArray(value);
     if (value && typeof value === "object") return renderObject(value, compact);
@@ -180,7 +214,8 @@ _CAMPUS_WIDGET_HTML = r"""<!doctype html>
     latestOutput = output;
     if (!output) return replace(element("p", "No campus data returned.", "muted"));
     if (output.error) return replace(element("p", errorMessage(output), "error"));
-    replace(renderValue(output.data ?? output));
+    const data = output.data ?? output;
+    replace(output.source_service === "talks_public" ? renderTalks(data) : renderValue(data));
     if (output.source_service || output.retrieved_at) {
       const footer = element("p", undefined, "muted source");
       if (output.source_service) footer.append(element("span", friendly(output.source_service)));

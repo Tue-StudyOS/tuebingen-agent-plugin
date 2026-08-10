@@ -31,21 +31,13 @@ async def test_campus_widget_resource_is_scoped_to_connector_origin() -> None:
     assert widget.meta == {
         "ui": {
             "prefersBorder": True,
-            "domain": "https://plugin.example",
-            "csp": {
-                "connectDomains": ["https://plugin.example"],
-                "resourceDomains": [],
-            },
+            "csp": {"connectDomains": [], "resourceDomains": []},
         },
         "openai/widgetDescription": (
-            "University of Tuebingen canteen, building, and room information."
+            "University of Tuebingen campus, course, and Talks information."
         ),
         "openai/widgetPrefersBorder": True,
-        "openai/widgetDomain": "https://plugin.example",
-        "openai/widgetCSP": {
-            "connect_domains": ["https://plugin.example"],
-            "resource_domains": [],
-        },
+        "openai/widgetCSP": {"connect_domains": [], "resource_domains": []},
     }
     assert len(contents) == 1
     assert contents[0].mime_type == "text/html;profile=mcp-app"
@@ -173,3 +165,77 @@ console.log(JSON.stringify({{
     assert rendered["progress"] == [75]
     assert "Campus Public" in rendered["text"]
     assert "2026-08-10T11:00:00Z" in rendered["text"]
+
+
+def test_campus_widget_renders_talks_as_dedicated_event_cards() -> None:
+    script = (
+        campus_widget_html().split('<script type="module">', 1)[1].split("</script>", 1)[0]
+    )
+    payload = {
+        "source_service": "talks_public",
+        "data": {
+            "scope": "previous",
+            "total_hits": 1,
+            "items": [
+                {
+                    "id": 981,
+                    "title": "Comparing Bayesian Hypothesis Tests",
+                    "timestamp": "2026-07-21T12:30:00",
+                    "description": "A comparison of decision regions.",
+                    "location": "Maria-von-Linden-Straße 6",
+                    "speaker_name": "Frieder Göppert",
+                    "host": "Experimental Cognitive Science",
+                    "source_url": "https://talks.tuebingen.ai/talks/talk/id=981",
+                    "tags": [{"id": 42, "name": "Guest speaker"}],
+                }
+            ],
+        },
+    }
+    harness = f"""
+class Element {{
+  constructor(tag) {{
+    this.tag = tag; this.children = []; this.textContent = ""; this.className = "";
+    this.href = ""; this.onclick = undefined;
+  }}
+  append(...nodes) {{ this.children.push(...nodes); }}
+  replaceChildren(...nodes) {{ this.children = nodes; }}
+  addEventListener() {{}}
+}}
+const rootElement = new Element("div");
+globalThis.document = {{
+  getElementById: () => rootElement,
+  createElement: tag => new Element(tag),
+}};
+globalThis.window = {{
+  openai: {{toolOutput: {json.dumps(payload)}}},
+  parent: {{postMessage() {{}}}},
+  addEventListener() {{}},
+}};
+const nodes = node => [node, ...node.children.flatMap(nodes)];
+"""
+    node = shutil.which("node")
+    assert node is not None
+    program = f"""{harness}
+{script}
+const all = nodes(rootElement);
+console.log(JSON.stringify({{
+  classes: all.map(node => node.className).filter(Boolean),
+  text: all.map(node => node.textContent).filter(Boolean).join(" "),
+  links: all.filter(node => node.tag === "a").map(node => node.href),
+}}));
+"""
+    result = subprocess.run(  # noqa: S603 - executes the repository's own widget
+        [node, "-"], input=program, text=True, capture_output=True, check=True
+    )
+    rendered = json.loads(result.stdout)
+
+    assert "talk-card" in rendered["classes"]
+    assert "Frieder Göppert" in rendered["text"]
+    assert "Experimental Cognitive Science" in rendered["text"]
+    assert "2026-07-21T12:30:00" in rendered["text"]
+    assert "Maria-von-Linden-Straße 6" in rendered["text"]
+    assert "Guest speaker" in rendered["text"]
+    assert "A comparison of decision regions." in rendered["text"]
+    assert "Official talk page" in rendered["text"]
+    assert rendered["links"] == ["https://talks.tuebingen.ai/talks/talk/id=981"]
+    assert "[object Object]" not in rendered["text"]

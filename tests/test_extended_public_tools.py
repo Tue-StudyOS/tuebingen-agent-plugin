@@ -45,6 +45,8 @@ async def test_all_public_reads_have_inline_visualization(server: MCPServer) -> 
         assert tool.meta is not None
         assert tool.meta["ui"] == {"resourceUri": CAMPUS_WIDGET_URI}
         assert tool.meta["openai/outputTemplate"] == CAMPUS_WIDGET_URI
+    assert tools["public_talks"].title == "Discover Tuebingen Talks"
+    assert tools["public_talk"].title == "Read a Tuebingen Talk"
 
 
 @pytest.mark.asyncio

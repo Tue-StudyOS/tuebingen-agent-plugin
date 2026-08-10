@@ -100,7 +100,12 @@ def register_public_catalog_tools(
         )
         return response_envelope("directory_public", data)
 
-    @server.tool(name="public_talks", annotations=READ_ONLY, meta=_META)
+    @server.tool(
+        name="public_talks",
+        title="Discover Tuebingen Talks",
+        annotations=READ_ONLY,
+        meta=_META,
+    )
     async def talks(query: str = "", limit: Limit = 16) -> dict[str, Any]:
         """Search public University talks and research events."""
         data = await public_call(
@@ -109,7 +114,12 @@ def register_public_catalog_tools(
         )
         return response_envelope("talks_public", data)
 
-    @server.tool(name="public_talk", annotations=READ_ONLY, meta=_META)
+    @server.tool(
+        name="public_talk",
+        title="Read a Tuebingen Talk",
+        annotations=READ_ONLY,
+        meta=_META,
+    )
     async def talk(talk_id: int) -> dict[str, Any]:
         """Read one public University talk by identifier."""
         data = await public_call(client_factory, lambda client: client.talks.item(talk_id))
