@@ -65,6 +65,8 @@ def test_health_and_oauth_resource_metadata_are_public() -> None:
         "alma:read",
         "ilias:read",
         "moodle:read",
+        "mail:read",
+        "ppi:read",
     ]
 
 

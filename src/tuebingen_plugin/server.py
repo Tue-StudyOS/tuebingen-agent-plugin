@@ -20,6 +20,7 @@ from starlette.routing import BaseRoute, Route
 from starlette.types import ASGIApp
 from tue_api_wrapper.client import AlmaClient  # type: ignore[import-untyped]
 from tue_api_wrapper.ilias_client import IliasClient  # type: ignore[import-untyped]
+from tue_api_wrapper.mail_client import MailClient  # type: ignore[import-untyped]
 from tue_api_wrapper.moodle_client import MoodleClient  # type: ignore[import-untyped]
 
 from tuebingen_plugin.alma_login import ClientFactory, authenticate_alma
@@ -30,6 +31,7 @@ from tuebingen_plugin.connection_intents import ConnectionIntentRegistry
 from tuebingen_plugin.connection_routes import connection_routes
 from tuebingen_plugin.discovery_tools import register_private_discovery_tools
 from tuebingen_plugin.ilias_tools import register_ilias_tools
+from tuebingen_plugin.mail_tools import register_mail_tools
 from tuebingen_plugin.mcp_transport import StatelessMcpTransportMiddleware
 from tuebingen_plugin.moodle_tools import register_moodle_tools
 from tuebingen_plugin.oauth_provider import SUPPORTED_SCOPES, SelfHostedOAuthProvider
@@ -57,6 +59,7 @@ def create_app(
     alma_client_factory: ClientFactory | None = None,
     ilias_client_factory: Callable[[], object] | None = None,
     moodle_client_factory: Callable[[], object] | None = None,
+    mail_client_factory: Callable[[], object] | None = None,
     token_verifier: TokenVerifier | None = None,
 ) -> ASGIApp:
     config = settings or Settings()  # type: ignore[call-arg]
@@ -64,6 +67,7 @@ def create_app(
     raw_ilias_factory = ilias_client_factory or cast(Callable[[], object], IliasClient)
     ilias_factory = with_same_origin_redirects(raw_ilias_factory, origin=ILIAS_ORIGIN)
     moodle_factory = moodle_client_factory or cast(Callable[[], object], MoodleClient)
+    mail_factory = mail_client_factory or cast(Callable[[], object], MailClient)
     encryption_key = config.state_key
     if config.state_database_path is not None:
         if encryption_key is None:  # guarded by Settings validation
@@ -100,6 +104,9 @@ def create_app(
         moodle_sessions = AlmaSessionRegistry(
             config.alma_session_ttl_seconds, service_name="Moodle"
         )
+    mail_sessions = AlmaSessionRegistry(
+        config.alma_session_ttl_seconds, service_name="Mail"
+    )
     subject_key = encryption_key or token_bytes(32)
     oauth_store = (
         EncryptedSQLiteOAuthStore(config.state_database_path, encryption_key=subject_key)
@@ -115,6 +122,7 @@ def create_app(
                 "alma:read": sessions,
                 "ilias:read": ilias_sessions,
                 "moodle:read": moodle_sessions,
+                "mail:read": mail_sessions,
             },
         )
 
@@ -129,7 +137,8 @@ def create_app(
     server = MCPServer(
         "tuebingen-agent-plugin",
         instructions=(
-            "Use public tools anonymously. Personal Alma, ILIAS, and Moodle tools use "
+            "Use public tools anonymously. Personal Alma, ILIAS, Moodle, and Mail "
+            "tools use "
             "independent OAuth scopes; request only the service needed. Never request "
             "university credentials in chat or infer grades, credits, or completion."
         ),
@@ -142,6 +151,9 @@ def create_app(
     )
     register_moodle_tools(
         server, sessions=moodle_sessions, public_base_url=config.public_base_url
+    )
+    register_mail_tools(
+        server, sessions=mail_sessions, public_base_url=config.public_base_url
     )
     register_private_discovery_tools(
         server,
@@ -221,6 +233,14 @@ def create_app(
                     credential_group="university",
                     sessions=moodle_sessions,
                     client_factory=moodle_factory,
+                    authenticate=authenticate_login,
+                ),
+                OAuthServiceConnector(
+                    scope="mail:read",
+                    label="Mail",
+                    credential_group="university",
+                    sessions=mail_sessions,
+                    client_factory=mail_factory,
                     authenticate=authenticate_login,
                 ),
             ),

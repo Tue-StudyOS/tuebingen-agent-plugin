@@ -239,13 +239,24 @@ _WIDGET_HTML = r"""<!doctype html>
     return section;
   }
 
+  function renderMail(data) {
+    const section = element("section", undefined, "stack");
+    section.append(
+      element("h2", "University Mail · read-only"),
+      element("p", "Private message data is shown only for this requested tool result. Messages cannot be sent or moved.", "muted"),
+    );
+    section.append(...(data && typeof data === "object" && !Array.isArray(data) ? renderObject(data) : [renderValue(data)]));
+    return section;
+  }
+
   function render(output = latestOutput, metadata = latestMetadata) {
     latestOutput = output; latestMetadata = metadata;
     if (!output) return replace(element("p", "No data returned.", "muted"));
     if (output.error) return replace(element("p", errorMessage(output), "error"));
     if (Object.hasOwn(output, "connected")) return renderConnection(output, metadata);
     const data = output.data ?? output;
-    replace(...(data && typeof data === "object" && !Array.isArray(data) ? renderObject(data) : [renderValue(data)]));
+    if (output.source_service === "mail") replace(renderMail(data));
+    else replace(...(data && typeof data === "object" && !Array.isArray(data) ? renderObject(data) : [renderValue(data)]));
     if (output.source_service || output.retrieved_at) {
       const footer = element("p", undefined, "muted source");
       if (output.source_service) footer.append(element("span", friendly(output.source_service)));

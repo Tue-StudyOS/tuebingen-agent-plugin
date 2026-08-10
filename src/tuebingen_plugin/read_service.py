@@ -46,12 +46,14 @@ class ConnectedReadService:
         sessions: AlmaSessionRegistry,
         token_provider: TokenProvider,
         public_base_url: AnyHttpUrl,
+        session_error_types: tuple[type[Exception], ...] = (AlmaLoginError,),
     ) -> None:
         self._name = name
         self._scope = scope
         self._sessions = sessions
         self._token_provider = token_provider
         self._challenge = build_oauth_challenge(public_base_url, scope)
+        self._session_error_types = session_error_types
 
     async def call(self, operation: ClientOperation) -> CallToolResult:
         subject: str | None = None
@@ -62,7 +64,7 @@ class ConnectedReadService:
             data = await anyio.to_thread.run_sync(operation, client)
             self._sessions.refresh(subject)
             return _success(response_envelope(self._name, safe_connected_data(data)))
-        except AlmaLoginError:
+        except self._session_error_types:
             if subject is not None:
                 self._sessions.disconnect(subject)
             return self._failure(
