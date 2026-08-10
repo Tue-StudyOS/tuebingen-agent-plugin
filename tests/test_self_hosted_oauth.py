@@ -81,6 +81,7 @@ def test_self_hosted_oauth_login_authorizes_private_alma_tool() -> None:
         assert login_form.status_code == 200
         assert "University username" in login_form.text
         assert "Auth0" not in login_form.text
+        assert "form-action" not in login_form.headers["content-security-policy"]
         request_id = parse_qs(urlparse(login_url).query)["request"][0]
         csrf = client.cookies["oauth_csrf"]
 
