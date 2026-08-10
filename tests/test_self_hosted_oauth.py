@@ -100,7 +100,7 @@ def test_self_hosted_oauth_login_authorizes_private_alma_tool() -> None:
         callback = urlparse(approved.headers["location"])
         callback_query = parse_qs(callback.query)
         assert callback_query["state"] == ["agent-state"]
-        assert callback_query["iss"] == ["https://plugin.example"]
+        assert callback_query["iss"] == [metadata["issuer"]]
 
         token = client.post(
             "/token",

@@ -71,7 +71,7 @@ class SelfHostedOAuthProvider:
         refresh_ttl_seconds: int = 30 * 24 * 60 * 60,
         on_revoke: RevocationHandler | None = None,
     ) -> None:
-        self._issuer = issuer_url.rstrip("/")
+        self._issuer = f"{issuer_url.rstrip('/')}/"
         self._resource = resource_url.rstrip("/")
         self._store = store
         self._clock = clock
@@ -121,7 +121,7 @@ class SelfHostedOAuthProvider:
             pending.model_dump(mode="json"),
             expires_at=self._clock() + self._pending_ttl,
         )
-        return f"{self._issuer}/oauth/university?{urlencode({'request': request_id})}"
+        return _append_query(f"{self._issuer}oauth/university", request=request_id)
 
     async def load_pending_authorization(
         self, request_id: str

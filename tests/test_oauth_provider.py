@@ -74,7 +74,7 @@ async def test_alma_approval_issues_one_time_code_and_subject_tokens() -> None:
     callback = await provider.approve_authorization(request_id, subject="alma:student-1")
     callback_query = parse_qs(urlparse(callback).query)
     assert callback_query["state"] == ["client-state"]
-    assert callback_query["iss"] == ["https://plugin.example"]
+    assert callback_query["iss"] == ["https://plugin.example/"]
 
     code_value = callback_query["code"][0]
     code = await provider.load_authorization_code(client, code_value)
