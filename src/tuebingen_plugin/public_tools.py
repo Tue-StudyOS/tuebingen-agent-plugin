@@ -4,6 +4,7 @@ from typing import Any
 
 from mcp.server import MCPServer
 
+from tuebingen_plugin.campus_tools import CAMPUS_TOOL_NAMES, register_campus_tools
 from tuebingen_plugin.public_client import (
     NOAUTH,
     READ_ONLY,
@@ -23,7 +24,9 @@ PUBLIC_TOOL_NAMES = (
     "public_timms_search",
     "public_timms_recording",
     "public_timms_browse",
+    *CAMPUS_TOOL_NAMES,
 )
+
 
 def register_public_tools(
     server: MCPServer[Any],
@@ -31,6 +34,7 @@ def register_public_tools(
     client_factory: PublicClientFactory | None = None,
 ) -> None:
     factory = client_factory or default_public_client_factory()
+    register_campus_tools(server, client_factory=factory)
 
     @server.tool(
         name="public_search_modules",
