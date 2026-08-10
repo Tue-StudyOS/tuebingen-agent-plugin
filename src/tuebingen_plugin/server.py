@@ -20,14 +20,13 @@ from starlette.types import ASGIApp
 from tue_api_wrapper.client import AlmaClient  # type: ignore[import-untyped]
 
 from tuebingen_plugin.alma_login import ClientFactory
-from tuebingen_plugin.alma_tools import ALMA_TOOL_NAMES, register_alma_tools
+from tuebingen_plugin.alma_tools import register_alma_tools
 from tuebingen_plugin.config import Settings
 from tuebingen_plugin.connection_intents import ConnectionIntentRegistry
 from tuebingen_plugin.connection_routes import connection_routes
 from tuebingen_plugin.oauth_provider import SelfHostedOAuthProvider
 from tuebingen_plugin.oauth_routes import alma_oauth_routes
 from tuebingen_plugin.oauth_store import EncryptedSQLiteOAuthStore, InMemoryOAuthStore
-from tuebingen_plugin.protected_tools import ProtectedToolAuthMiddleware
 from tuebingen_plugin.public_tools import PublicClientFactory, register_public_tools
 from tuebingen_plugin.request_limits import RequestBodyLimitMiddleware
 from tuebingen_plugin.session_store import EncryptedSQLiteSessionStore
@@ -146,17 +145,8 @@ def create_app(
 
     verifier = token_verifier or ProviderTokenVerifier(provider)
     authenticated_context = AuthContextMiddleware(cast(ASGIApp, app))
-    protected_tools = ProtectedToolAuthMiddleware(
-        authenticated_context,
-        protected_tools=frozenset(ALMA_TOOL_NAMES),
-        required_scope="alma:read",
-        resource_metadata_url=(
-            f"{str(config.public_base_url).rstrip('/')}"
-            "/.well-known/oauth-protected-resource/mcp"
-        ),
-    )
     authenticated = AuthenticationMiddleware(
-        protected_tools,
+        authenticated_context,
         backend=BearerAuthBackend(verifier),
     )
     limited = RequestBodyLimitMiddleware(authenticated)

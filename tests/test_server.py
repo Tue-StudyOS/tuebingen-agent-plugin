@@ -165,12 +165,16 @@ class _TokenVerifier:
 
 
 @pytest.mark.parametrize(
-    ("authorization", "expected_status"),
-    [(None, 401), ("Bearer invalid", 401), ("Bearer missing-scope", 403)],
+    ("authorization", "expected_error"),
+    [
+        (None, "invalid_token"),
+        ("Bearer invalid", "invalid_token"),
+        ("Bearer missing-scope", "insufficient_scope"),
+    ],
 )
-def test_private_tool_is_blocked_at_http_boundary(
+def test_private_tool_emits_oauth_ui_challenge(
     authorization: str | None,
-    expected_status: int,
+    expected_error: str,
 ) -> None:
     app = create_app(
         _settings(),
@@ -193,9 +197,17 @@ def test_private_tool_is_blocked_at_http_boundary(
             },
         )
 
-    assert response.status_code == expected_status
-    assert "resource_metadata=" in response.headers["www-authenticate"]
-    assert 'scope="alma:read"' in response.headers["www-authenticate"]
+    assert response.status_code == 200
+    result = response.json()["result"]
+    assert result["isError"] is True
+    challenge = result["_meta"]["mcp/www_authenticate"][0]
+    assert (
+        'resource_metadata="https://plugin.example/'
+        '.well-known/oauth-protected-resource/mcp"' in challenge
+    )
+    assert 'scope="alma:read"' in challenge
+    assert f'error="{expected_error}"' in challenge
+    assert 'error_description="Authorization is required."' in challenge
 
 
 def test_valid_oauth_reaches_private_tool_and_requests_alma_link() -> None:

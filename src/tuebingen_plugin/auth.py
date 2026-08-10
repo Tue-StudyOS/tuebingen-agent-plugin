@@ -15,10 +15,15 @@ class Identity:
 
 def require_identity(token: AccessToken | None, required_scope: str) -> Identity:
     if token is None or not token.subject:
-        raise PluginError("not_authorized", "Sign in to use private Alma tools.")
+        raise PluginError(
+            "not_authorized",
+            "Sign in to use private Alma tools.",
+            {"oauth_error": "invalid_token"},
+        )
     if required_scope not in token.scopes:
         raise PluginError(
             "not_authorized",
             f"The OAuth token is missing the required {required_scope} scope.",
+            {"oauth_error": "insufficient_scope"},
         )
     return Identity(subject=token.subject, client_id=token.client_id)

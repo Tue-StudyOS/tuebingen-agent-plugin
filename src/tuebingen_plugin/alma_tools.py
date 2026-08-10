@@ -20,25 +20,16 @@ from mcp.types import (
 from pydantic import Field
 from tue_api_wrapper.config import AlmaLoginError  # type: ignore[import-untyped]
 
+from tuebingen_plugin.alma_constants import ALMA_TOOL_NAMES as ALMA_TOOL_NAMES
 from tuebingen_plugin.auth import require_identity
 from tuebingen_plugin.config import Settings
 from tuebingen_plugin.connection_intents import ConnectionIntentRegistry
 from tuebingen_plugin.errors import PluginError
+from tuebingen_plugin.oauth_challenge import build_oauth_challenge, oauth_error_meta
 from tuebingen_plugin.progress import derive_academic_progress
 from tuebingen_plugin.serialization import response_envelope, serialize
 from tuebingen_plugin.sessions import AlmaSessionRegistry
 from tuebingen_plugin.ui import WIDGET_URI, register_student_data_widget
-
-ALMA_TOOL_NAMES = (
-    "alma_connection_status",
-    "alma_profile",
-    "alma_timetable",
-    "alma_academic_progress",
-    "alma_exams",
-    "alma_enrolments",
-    "alma_list_documents",
-    "alma_get_document",
-)
 
 _OAUTH = {
     "securitySchemes": [{"type": "oauth2", "scopes": ["alma:read"]}],
@@ -81,6 +72,7 @@ def register_alma_tools(
     token_provider: TokenProvider = get_access_token,
 ) -> None:
     origin = str(settings.public_base_url).rstrip("/")
+    oauth_challenge = build_oauth_challenge(settings.public_base_url, "alma:read")
     register_student_data_widget(server, settings)
 
     def resolve() -> tuple[str, AlmaReadClient]:
@@ -124,13 +116,14 @@ def register_alma_tools(
                 },
             )
         except PluginError as error:
-            return _failure(error)
+            return _failure(error, oauth_challenge=oauth_challenge)
 
     @server.tool(name="alma_profile", annotations=_READ_ONLY, meta=_OAUTH)
     async def profile() -> CallToolResult:
         """Read the connected Alma account profile and raw role identifiers."""
         return await _data_result(
-            lambda: client_call(lambda client: client.fetch_account_profile())
+            lambda: client_call(lambda client: client.fetch_account_profile()),
+            oauth_challenge=oauth_challenge,
         )
 
     @server.tool(name="alma_timetable", annotations=_READ_ONLY, meta=_OAUTH)
@@ -148,7 +141,7 @@ def register_alma_tools(
                 value.pop("raw_ics", None)
             return value
 
-        return await _data_result(load)
+        return await _data_result(load, oauth_challenge=oauth_challenge)
 
     @server.tool(name="alma_academic_progress", annotations=_READ_ONLY, meta=_OAUTH)
     async def academic_progress() -> CallToolResult:
@@ -162,20 +155,22 @@ def register_alma_tools(
                 )
             return derive_academic_progress(records)
 
-        return await _data_result(load)
+        return await _data_result(load, oauth_challenge=oauth_challenge)
 
     @server.tool(name="alma_exams", annotations=_READ_ONLY, meta=_OAUTH)
     async def exams() -> CallToolResult:
         """Read Alma exam rows, including published grade, credits, and status."""
         return await _data_result(
-            lambda: client_call(lambda client: client.fetch_exam_overview())
+            lambda: client_call(lambda client: client.fetch_exam_overview()),
+            oauth_challenge=oauth_challenge,
         )
 
     @server.tool(name="alma_enrolments", annotations=_READ_ONLY, meta=_OAUTH)
     async def enrolments(term: str | None = None) -> CallToolResult:
         """Read personal Alma course and exam enrolments, optionally for one term."""
         return await _data_result(
-            lambda: client_call(lambda client: client.fetch_enrollment_page(term=term))
+            lambda: client_call(lambda client: client.fetch_enrollment_page(term=term)),
+            oauth_challenge=oauth_challenge,
         )
 
     @server.tool(name="alma_list_documents", annotations=_READ_ONLY, meta=_OAUTH)
@@ -188,7 +183,7 @@ def register_alma_tools(
 
             return await client_call(collect)
 
-        return await _data_result(load)
+        return await _data_result(load, oauth_challenge=oauth_challenge)
 
     @server.tool(name="alma_get_document", annotations=_READ_ONLY, meta=_OAUTH)
     async def get_document(document_id: DocumentId) -> CallToolResult:
@@ -222,24 +217,26 @@ def register_alma_tools(
                 structured_content=metadata,
             )
         except PluginError as error:
-            return _failure(error)
+            return _failure(error, oauth_challenge=oauth_challenge)
         except Exception:
             return _failure(
                 PluginError(
                     "upstream_unavailable", "The Alma document could not be fetched."
-                )
+                ),
+                oauth_challenge=oauth_challenge,
             )
 
 
-async def _data_result(operation: Operation) -> CallToolResult:
+async def _data_result(operation: Operation, *, oauth_challenge: str) -> CallToolResult:
     try:
         payload = response_envelope("alma", await operation())
         return _success(payload)
     except PluginError as error:
-        return _failure(error)
+        return _failure(error, oauth_challenge=oauth_challenge)
     except Exception:
         return _failure(
-            PluginError("upstream_unavailable", "Alma is temporarily unavailable.")
+            PluginError("upstream_unavailable", "Alma is temporarily unavailable."),
+            oauth_challenge=oauth_challenge,
         )
 
 
@@ -253,12 +250,13 @@ def _success(
     )
 
 
-def _failure(error: PluginError) -> CallToolResult:
+def _failure(error: PluginError, *, oauth_challenge: str) -> CallToolResult:
     payload = error.as_dict()
     return CallToolResult(
         content=[TextContent(type="text", text=json.dumps(payload))],
         structured_content=payload,
         is_error=True,
+        _meta=oauth_error_meta(error, oauth_challenge=oauth_challenge),
     )
 
 
