@@ -1,18 +1,17 @@
 # ruff: noqa: E501 - embedded HTML, CSS, and JavaScript retain readable source lines
-from __future__ import annotations
-
 from typing import Any
 
 from mcp.server import MCPServer
 
 from tuebingen_plugin.config import Settings
+from tuebingen_plugin.ui_academic import ACADEMIC_PROGRESS_SCRIPT
 
 WIDGET_URI = "ui://tuebingen/student-data-v1.html"
 WIDGET_MIME_TYPE = "text/html;profile=mcp-app"
 
 
 def widget_html() -> str:
-    return _WIDGET_HTML
+    return _WIDGET_HTML.replace("__ACADEMIC_PROGRESS_SCRIPT__", ACADEMIC_PROGRESS_SCRIPT)
 
 
 def register_student_data_widget(server: MCPServer[Any], settings: Settings) -> None:
@@ -52,33 +51,37 @@ _WIDGET_HTML = r"""<!doctype html>
   <style>
     :root { color-scheme: light dark; font: 14px/1.45 system-ui, sans-serif; }
     body { margin: 0; color: CanvasText; background: Canvas; }
-    main { padding: 16px; }
-    h1 { margin: 0 0 4px; font-size: 18px; }
-    h2 { margin: 18px 0 8px; font-size: 15px; }
-    p { margin: 6px 0 12px; }
+    main { padding: 14px 16px 12px; }
+    h1 { margin: 0; font-size: 17px; letter-spacing: -.01em; }
+    h2 { margin: 16px 0 6px; font-size: 13px; }
+    p { margin: 5px 0 11px; }
     .muted { color: color-mix(in srgb, CanvasText 65%, transparent); }
     .status { display: flex; align-items: center; gap: 8px; }
     .dot { width: 9px; height: 9px; border-radius: 50%; background: #9ca3af; }
     .ok .dot { background: #16a34a; }
     .error { color: #b91c1c; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); gap: 8px; }
-    .card { border: 1px solid color-mix(in srgb, CanvasText 16%, transparent); border-radius: 10px; padding: 10px; }
-    .value { font-size: 20px; font-weight: 650; }
+    .metric { margin: 13px 0 12px; }
+    .metric strong { font-size: 27px; font-weight: 650; letter-spacing: -.025em; }
+    .summary { padding: 9px 10px; border-radius: 9px; background: color-mix(in srgb, CanvasText 6%, Canvas); }
+    .records { display: grid; gap: 7px; }
+    .record { padding: 9px 0; border-top: 1px solid color-mix(in srgb, CanvasText 12%, transparent); }
+    .record:first-child { border-top: 0; }
+    .record-title { font-weight: 600; }
+    .metadata { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 3px; font-size: 13px; }
+    .detail { display: grid; grid-template-columns: minmax(100px,.5fr) 1fr; gap: 4px 12px; padding: 4px 0; }
     label { display: grid; gap: 4px; margin: 10px 0; }
     input, button { box-sizing: border-box; min-height: 38px; border-radius: 8px; font: inherit; }
     input { width: 100%; padding: 7px 9px; border: 1px solid color-mix(in srgb, CanvasText 24%, transparent); background: Canvas; color: CanvasText; }
-    button { padding: 7px 12px; border: 0; color: white; background: #2563eb; cursor: pointer; }
+    button { padding: 7px 12px; border: 0; color: white; background: #155e75; cursor: pointer; transition: transform 120ms ease-out, opacity 120ms ease-out; }
+    button.secondary { min-height: 32px; padding: 5px 0; color: CanvasText; background: transparent; }
+    button:active { transform: scale(.96); }
     button:disabled { cursor: wait; opacity: .65; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { padding: 7px 5px; border-bottom: 1px solid color-mix(in srgb, CanvasText 12%, transparent); text-align: left; vertical-align: top; }
-    th { font-weight: 600; }
-    .scroll { overflow-x: auto; }
     .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, #16a34a 18%, Canvas); }
     .source { margin-top: 14px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, CanvasText 12%, transparent); }
     ul { padding-left: 20px; }
   </style>
 </head>
-<body><main><h1>Uni Tuebingen StudyOS</h1><div id="app" aria-live="polite"><p class="muted">Loading…</p></div></main>
+<body><main><div id="app" aria-live="polite"><p class="muted">Loading…</p></div></main>
 <script type="module">
   const app = document.getElementById("app");
   let latestOutput = window.openai?.toolOutput;
@@ -181,18 +184,20 @@ _WIDGET_HTML = r"""<!doctype html>
     }
   }
 
-  function renderObject(data) {
-    const scalar = Object.entries(data).filter(([, value]) => !value || typeof value !== "object");
+  function renderObject(data, omitted = []) {
+    const scalar = Object.entries(data).filter(([key, value]) =>
+      !omitted.includes(key) && value !== null && value !== undefined && typeof value !== "object");
     const nested = Object.entries(data).filter(([, value]) => value && typeof value === "object");
     const nodes = [];
     if (scalar.length) {
-      const grid = element("div", undefined, "grid");
+      const details = element("div");
       for (const [key, value] of scalar) {
-        const card = element("section", undefined, "card");
-        card.append(element("div", display(value), "value"), element("div", friendly(key), "muted"));
-        grid.append(card);
+        const row = element("div", undefined, "detail");
+        row.append(element("span", friendly(key), "muted"));
+        row.append(key === "status" ? element("span", display(value), "badge") : element("span", display(value)));
+        details.append(row);
       }
-      nodes.push(grid);
+      nodes.push(details);
     }
     for (const [key, value] of nested) {
       nodes.push(element("h2", friendly(key)), renderValue(value));
@@ -207,29 +212,18 @@ _WIDGET_HTML = r"""<!doctype html>
       rows.forEach(value => list.append(element("li", display(value))));
       return list;
     }
-    const available = [...new Set(rows.flatMap(row => Object.keys(row)))];
-    const preferred = ["status", "title", "number", "grade", "cp", "release_date", "starts_at", "ends_at", "room_details"];
-    const keys = [...preferred.filter(key => available.includes(key)), ...available.filter(key => !preferred.includes(key))].slice(0, 9);
-    const wrap = element("div", undefined, "scroll");
-    const table = document.createElement("table");
-    const head = document.createElement("tr");
-    keys.forEach(key => head.append(element("th", friendly(key))));
-    const thead = document.createElement("thead"); thead.append(head); table.append(thead);
-    const tbody = document.createElement("tbody");
+    const list = element("div", undefined, "records");
     for (const row of rows) {
-      const tr = document.createElement("tr");
-      keys.forEach(key => {
-        const cell = document.createElement("td");
-        const value = row[key];
-        if (key === "status") cell.append(element("span", display(value), "badge"));
-        else if (value && typeof value === "object") cell.append(renderValue(value));
-        else cell.textContent = display(value);
-        tr.append(cell);
-      });
-      tbody.append(tr);
+      const record = element("article", undefined, "record");
+      const title = row.title ?? row.name ?? row.subject;
+      if (title) record.append(element("div", title, "record-title"));
+      record.append(...renderObject(row, title ? ["title", "name", "subject"] : []));
+      list.append(record);
     }
-    table.append(tbody); wrap.append(table); return wrap;
+    return list;
   }
+
+__ACADEMIC_PROGRESS_SCRIPT__
 
   function renderValue(value) {
     if (Array.isArray(value)) return renderArray(value);
@@ -256,12 +250,19 @@ _WIDGET_HTML = r"""<!doctype html>
     if (output.error) return replace(element("p", errorMessage(output), "error"));
     if (Object.hasOwn(output, "connected")) return renderConnection(output, metadata);
     const data = output.data ?? output;
-    if (["mail", "ppi"].includes(output.source_service)) replace(renderScopedData(data, output.source_service));
+    if (data && typeof data === "object" && Object.hasOwn(data, "verified_passed_credits")) renderAcademicProgress(data);
+    else if (["mail", "ppi"].includes(output.source_service)) replace(renderScopedData(data, output.source_service));
     else replace(...(data && typeof data === "object" && !Array.isArray(data) ? renderObject(data) : [renderValue(data)]));
     if (output.source_service || output.retrieved_at) {
       const footer = element("p", undefined, "muted source");
       if (output.source_service) footer.append(element("span", friendly(output.source_service)));
-      if (output.retrieved_at) footer.append(element("span", ` · ${output.retrieved_at}`));
+      if (output.retrieved_at) {
+        const date = new Date(output.retrieved_at);
+        const updated = Number.isNaN(date.valueOf()) ? output.retrieved_at : new Intl.DateTimeFormat("en-US", {
+          month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
+        }).format(date);
+        footer.append(element("span", ` · Updated ${updated}`));
+      }
       app.append(footer);
     }
   }

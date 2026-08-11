@@ -264,4 +264,4 @@ const nodes = node => [node, ...node.children.flatMap(nodes)];
 
     assert "badge" in rendered["classes"]
     assert "Alma" in rendered["text"]
-    assert "2026-08-10T11:00:00Z" in rendered["text"]
+    assert "Updated Aug 10, 2026" in rendered["text"]
