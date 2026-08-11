@@ -7,12 +7,14 @@ description: Read evidence-backed University of Tuebingen Alma grades, exams, pa
 
 1. Call `alma_connection_status` before personal-data requests.
 2. If disconnected, give the returned browser connection link. Never ask the user to paste a username, password, cookie, token, or portal response into chat.
-3. Use `alma_profile` for the connected role and account context. Use
-   `alma_academic_progress` for evidence-backed credit summaries, `alma_exams` for
-   lossless exam records, `alma_enrolments` for registrations, and `alma_timetable` for
-   personal schedules. Use `alma_study_planner` for the published planning view and
-   `alma_course_catalog` for the linked course tree; never count either as passed-credit
-   evidence.
+3. Select only the data tools the request needs. Use `alma_academic_progress` for
+   evidence-backed credit summaries, `alma_exams` for lossless exam records,
+   `alma_enrolments` for registrations, and `alma_timetable` for personal schedules.
+   Omit `term_label` for the current timetable; pass it only when the user explicitly
+   requests a named term. Call `alma_profile` only when the user requests account or role
+   context, or when role changes the requested workflow. Use `alma_study_planner` for the
+   published planning view and `alma_course_catalog` for the linked course tree; never
+   count either as passed-credit evidence.
 4. Treat Alma fields as evidence. Never infer a grade or pass state from a title, timetable entry, enrolment, credit value, or earlier conversation.
 5. State when a value is missing, unreleased, or ambiguous. `earned_credits: null`
    means the returned records do not establish an earned-credit total; it does not mean zero.

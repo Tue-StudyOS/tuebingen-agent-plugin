@@ -32,8 +32,19 @@ class _Downloaded:
 
 
 class _Client:
+    timetable_url = "https://alma.example/timetable"
+
     def fetch_account_profile(self) -> dict[str, Any]:
         return {"current_role": "student", "available_roles": ("student",)}
+
+    def fetch_timetable_page(self) -> str:
+        return """
+        <form id="plan">
+          <select name="plan:scheduleConfiguration:anzeigeoptionen:changeTerm_input">
+            <option value="20262" selected="selected">Summer 2026</option>
+          </select>
+        </form>
+        """
 
     def fetch_timetable_for_term(self, term_label: str) -> dict[str, Any]:
         return {

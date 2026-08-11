@@ -23,6 +23,7 @@ from tue_api_wrapper.config import AlmaLoginError  # type: ignore[import-untyped
 from tuebingen_plugin.alma_constants import ALMA_TOOL_NAMES as ALMA_TOOL_NAMES
 from tuebingen_plugin.alma_documents import AlmaDocumentService, WrapperAlmaDocuments
 from tuebingen_plugin.alma_extended_tools import register_extended_alma_tools
+from tuebingen_plugin.alma_timetable import fetch_timetable
 from tuebingen_plugin.auth import require_identity
 from tuebingen_plugin.config import Settings
 from tuebingen_plugin.connection_intents import ConnectionIntentRegistry
@@ -50,7 +51,11 @@ DocumentId = Annotated[str, Field(min_length=1, max_length=512)]
 
 
 class AlmaReadClient(Protocol):
+    timetable_url: str
+
     def fetch_account_profile(self) -> object: ...
+
+    def fetch_timetable_page(self) -> str: ...
 
     def fetch_timetable_for_term(self, term_label: str) -> object: ...
 
@@ -143,14 +148,12 @@ def register_alma_tools(
         )
 
     @server.tool(name="alma_timetable", annotations=_READ_ONLY, meta=_OAUTH)
-    async def timetable(term_label: str) -> CallToolResult:
-        """Read the personal Alma timetable for an exact term label."""
+    async def timetable(term_label: str | None = None) -> CallToolResult:
+        """Read the personal Alma timetable, defaulting to Alma's selected term."""
 
         async def load() -> object:
             value = serialize(
-                await client_call(
-                    lambda client: client.fetch_timetable_for_term(term_label)
-                )
+                await client_call(lambda client: fetch_timetable(client, term_label))
             )
             if isinstance(value, dict):
                 value.pop("export_url", None)
