@@ -162,7 +162,7 @@ def test_release_versions_and_wrapper_pin_are_in_sync() -> None:
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
 
     assert manifest["version"] == project["version"] == "0.7.0"
-    assert "tue-api-wrapper==0.4.0" in project["dependencies"]
+    assert "tue-api-wrapper==0.4.1" in project["dependencies"]
 
 
 def test_skills_and_tool_constants_do_not_expose_write_methods() -> None:
