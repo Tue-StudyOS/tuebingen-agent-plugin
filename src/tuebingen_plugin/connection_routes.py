@@ -205,7 +205,9 @@ def _form_html(intent: ConnectionIntent, *, purpose: str, heading: str) -> str:
 def _valid_request_origin(request: Request, settings: Settings, *, widget: bool) -> bool:
     origin = request.headers.get("origin", "")
     if not widget:
-        return origin in settings.origins
+        # Sandboxed browsers can serialize a same-site form submission as `null`.
+        # The one-time state and double-submit token remain required below.
+        return origin in {*settings.origins, "null"}
     parsed = urlparse(origin)
     return parsed.scheme == "https" and bool(parsed.netloc)
 

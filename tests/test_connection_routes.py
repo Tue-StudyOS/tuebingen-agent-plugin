@@ -227,6 +227,29 @@ def test_connection_rejects_bad_origin_and_returns_generic_login_error(
     assert sessions.status("subject") == {"connected": False}
 
 
+def test_connection_accepts_null_origin_with_valid_double_submit_token(
+    settings: Settings,
+) -> None:
+    alma = _AlmaClient()
+    client, intents, sessions = _client(settings, lambda: alma)
+    intent = intents.issue("subject", purpose="connect")
+    client.get(f"/connect/alma?state={intent.state}")
+
+    response = client.post(
+        "/connect/alma",
+        data={
+            "state": intent.state,
+            "csrf_token": intent.csrf_token,
+            "username": "student",
+            "password": "test-password",
+        },
+        headers={"Origin": "null"},
+    )
+
+    assert response.status_code == 200
+    assert sessions.get("subject") is alma
+
+
 def test_disconnect_removes_session(settings: Settings) -> None:
     alma = _AlmaClient()
     client, intents, sessions = _client(settings, lambda: alma)
