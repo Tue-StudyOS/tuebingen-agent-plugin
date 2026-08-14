@@ -105,6 +105,13 @@ _CAMPUS_WIDGET_HTML = r"""<!doctype html>
     return node;
   }
 
+  function linkLabel(url) {
+    if (url.startsWith("https://alma.uni-tuebingen.de/")) return "Open in Alma";
+    if (url.startsWith("https://ovidius.uni-tuebingen.de/")) return "Open in ILIAS";
+    if (url.startsWith("https://moodle.zdv.uni-tuebingen.de/")) return "Open in Moodle";
+    return "Open link";
+  }
+
   function scalarRow(key, value) {
     const row = element("div", undefined, "field");
     let rendered;
@@ -115,7 +122,7 @@ _CAMPUS_WIDGET_HTML = r"""<!doctype html>
       rendered.append(element("span", `${value}%`), gauge);
     } else {
       rendered = typeof value === "string" && /^https:\/\//.test(value)
-        ? link(value)
+        ? link(value, linkLabel(value))
         : element("span", text(value));
     }
     row.append(element("span", friendly(key)), rendered);

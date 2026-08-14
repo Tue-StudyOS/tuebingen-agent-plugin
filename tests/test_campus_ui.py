@@ -239,3 +239,59 @@ console.log(JSON.stringify({{
     assert "Official talk page" in rendered["text"]
     assert rendered["links"] == ["https://talks.tuebingen.ai/talks/talk/id=981"]
     assert "[object Object]" not in rendered["text"]
+
+
+def test_campus_widget_uses_short_service_labels_for_discovery_links() -> None:
+    script = (
+        campus_widget_html().split('<script type="module">', 1)[1].split("</script>", 1)[0]
+    )
+    alma_url = (
+        "https://alma.uni-tuebingen.de/alma/pages/startFlow.xhtml?"
+        "_flowId=detailView-flow&unitId=43802&periodId=8"
+    )
+    payload = {
+        "source_service": "alma_discovery",
+        "data": [{"title": "Reinforcement Learning", "url": alma_url}],
+    }
+    harness = f"""
+class Element {{
+  constructor(tag) {{
+    this.tag = tag; this.children = []; this.textContent = ""; this.className = "";
+    this.href = ""; this.onclick = undefined;
+  }}
+  append(...nodes) {{ this.children.push(...nodes); }}
+  replaceChildren(...nodes) {{ this.children = nodes; }}
+  addEventListener() {{}}
+}}
+const rootElement = new Element("div");
+globalThis.document = {{
+  getElementById: () => rootElement,
+  createElement: tag => new Element(tag),
+}};
+globalThis.window = {{
+  openai: {{toolOutput: {json.dumps(payload)}}},
+  parent: {{postMessage() {{}}}},
+  addEventListener() {{}},
+}};
+const nodes = node => [node, ...node.children.flatMap(nodes)];
+"""
+    node = shutil.which("node")
+    assert node is not None
+    program = f"""{harness}
+{script}
+const all = nodes(rootElement);
+console.log(JSON.stringify({{
+  text: all.map(node => node.textContent).filter(Boolean).join(" "),
+  links: all.filter(node => node.tag === "a").map(node => ({{
+    text: node.textContent, href: node.href,
+  }})),
+}}));
+"""
+    result = subprocess.run(  # noqa: S603 - executes the repository's own widget
+        [node, "-"], input=program, text=True, capture_output=True, check=True
+    )
+    rendered = json.loads(result.stdout)
+
+    assert "Open in Alma" in rendered["text"]
+    assert alma_url not in rendered["text"]
+    assert rendered["links"] == [{"text": "Open in Alma", "href": alma_url}]
