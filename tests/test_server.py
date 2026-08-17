@@ -219,15 +219,16 @@ class _TokenVerifier:
 
 
 @pytest.mark.parametrize(
-    ("authorization", "expected_error"),
+    ("authorization", "expected_status", "expected_error"),
     [
-        (None, "invalid_token"),
-        ("Bearer invalid", "invalid_token"),
-        ("Bearer missing-scope", "insufficient_scope"),
+        (None, 401, "invalid_token"),
+        ("Bearer invalid", 401, "invalid_token"),
+        ("Bearer missing-scope", 401, "invalid_token"),
     ],
 )
-def test_private_tool_emits_oauth_ui_challenge(
+def test_private_tool_emits_transport_level_oauth_challenge(
     authorization: str | None,
+    expected_status: int,
     expected_error: str,
 ) -> None:
     app = create_app(
@@ -251,10 +252,9 @@ def test_private_tool_emits_oauth_ui_challenge(
             },
         )
 
-    assert response.status_code == 200
-    result = response.json()["result"]
-    assert result["isError"] is True
-    challenge = result["_meta"]["mcp/www_authenticate"][0]
+    assert response.status_code == expected_status
+    assert response.json()["error"] == expected_error
+    challenge = response.headers["www-authenticate"]
     assert (
         'resource_metadata="https://plugin.example/'
         '.well-known/oauth-protected-resource/mcp"' in challenge

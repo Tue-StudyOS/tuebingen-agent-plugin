@@ -74,7 +74,13 @@ def test_remote_mcp_configuration_never_invokes_local_code() -> None:
     assert server["type"] == "http"
     assert server["url"].startswith("https://")
     assert server["oauth_resource"] == server["url"]
-    assert server["scopes"] == ["alma:read"]
+    assert server["scopes"] == [
+        "alma:read",
+        "ilias:read",
+        "moodle:read",
+        "mail:read",
+        "ppi:read",
+    ]
     assert ".fly.dev" not in server["url"]
     assert "command" not in server
     assert "env" not in server

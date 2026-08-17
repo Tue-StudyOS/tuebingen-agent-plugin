@@ -46,12 +46,15 @@ Read the [design specification](docs/superpowers/specs/2026-08-09-tuebingen-agen
 ## Privacy model
 
 The agent never receives university credentials. During OAuth authorization, the host opens the
-plugin's small service login page in its in-app browser. That page sends credentials over TLS
-directly to the same hosted service; values never become MCP tool arguments or model-visible
-output. The service authenticates only the requested connector and discards the submitted
-password. Alma, ILIAS, Moodle, and Mail use University credentials; PPI uses the same ZDV
-username with its separate PPI password. Each service has a separate OAuth scope and session
-record.
+plugin's service-selection and login page in its in-app browser. The bundled Codex configuration
+advertises every supported read scope so the page can offer Alma, ILIAS, Moodle, Mail, and PPI in
+one coherent flow. Alma, ILIAS, and Moodle are selected initially; private Mail and PPI access
+remain off until explicitly selected. The resulting token contains only the confirmed subset.
+That page sends credentials over TLS directly to the same hosted service; values never become MCP
+tool arguments or model-visible output. The service authenticates only the selected connectors and
+discards submitted passwords. Alma, ILIAS, Moodle, and Mail use University credentials; PPI uses
+the same ZDV username with its separate PPI password. Each service has a separate OAuth scope and
+session record.
 
 With persistence configured, Alma, ILIAS, Moodle, and PPI cookie jars plus OAuth metadata
 are encrypted with AES-GCM before SQLite storage. Mail remains memory-only even then. Opaque
@@ -157,8 +160,9 @@ fly deploy
 ```
 
 Mount the volume at `/data` before using the persistent example. Compatible clients register
-through the built-in dynamic registration endpoint and request only the service scopes they
-need; no external identity tenant, API audience, or user-profile service is required. Store
+through the built-in dynamic registration endpoint. They may request one service directly or let
+the user grant a subset in the combined consent page; no external identity tenant, API audience,
+or user-profile service is required. Store
 `FLY_API_TOKEN` as a GitHub Actions secret to use the manual deployment workflow.
 
 ## Public-directory readiness

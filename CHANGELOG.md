@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Replaces the Alma-only bundled authorization request with an explicit five-service consent
+  page: Alma, ILIAS, and Moodle are initially selected while Mail and PPI remain separate opt-ins.
+- Adds a responsive, keyboard-focusable login and error experience that explains credential use,
+  separate PPI authentication, read-only access, and the unofficial project boundary.
+- Issues tokens and upstream sessions only for the user-confirmed scope subset, rejects consent
+  escalation, and prevents refresh tokens from gaining scopes they did not originally receive.
+- Returns private-tool authentication and missing-scope failures at the HTTP transport boundary,
+  allowing OAuth clients to launch sign-in or step-up consent without manual plugin reconnection.
 - Adds a cross-service daily-brief skill that reuses the existing service-specific routing,
   keeps Mail explicitly opt-in, and excludes document and PPI downloads from background reads.
 - Rebrands the public listing as the clearly unofficial Uni Tuebingen StudyOS project with

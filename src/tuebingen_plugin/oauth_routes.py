@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-from html import escape
 from secrets import token_urlsafe
 
 from starlette.requests import Request
@@ -11,6 +10,7 @@ from starlette.routing import BaseRoute, Route
 
 from tuebingen_plugin.config import Settings
 from tuebingen_plugin.oauth_provider import SelfHostedOAuthProvider
+from tuebingen_plugin.oauth_ui import login_html, message_html
 from tuebingen_plugin.rate_limit import AttemptLimiter
 from tuebingen_plugin.service_login import OAuthServiceConnector, close_service
 
@@ -46,10 +46,7 @@ def alma_oauth_routes(
         if not selected:
             return _message("This authorization request has no supported service.", 400)
         csrf = token_urlsafe(32)
-        response = HTMLResponse(
-            _login_html(request_id, csrf, selected),
-            headers=_HEADERS,
-        )
+        response = HTMLResponse(login_html(request_id, csrf, selected), headers=_HEADERS)
         response.set_cookie(
             _CSRF_COOKIE,
             csrf,
@@ -85,13 +82,32 @@ def alma_oauth_routes(
         pending = await provider.load_pending_authorization(request_id)
         if pending is None:
             return _message("This authorization request could not be verified.", 400)
-        selected = _selected_connectors(pending.scopes, connectors)
+        requested = _selected_connectors(pending.scopes, connectors)
+        try:
+            granted_scopes = _selected_scopes(form, pending.scopes)
+        except ValueError as error:
+            return HTMLResponse(
+                login_html(request_id, csrf, requested, error=str(error)),
+                status_code=400,
+                headers=_HEADERS,
+            )
+        selected = _selected_connectors(granted_scopes, connectors)
         if not selected:
             return _message("This authorization request has no supported service.", 400)
         try:
             credentials = _credentials_for(form, selected)
         except ValueError as error:
-            return _message(str(error), 400)
+            return HTMLResponse(
+                login_html(
+                    request_id,
+                    csrf,
+                    requested,
+                    selected_scopes=granted_scopes,
+                    error=str(error),
+                ),
+                status_code=400,
+                headers=_HEADERS,
+            )
 
         authenticated: list[tuple[OAuthServiceConnector, object]] = []
         try:
@@ -108,7 +124,17 @@ def alma_oauth_routes(
             for _, service_client in authenticated:
                 close_service(service_client)
             labels = ", ".join(item.label for item in selected)
-            return _message(f"{labels} rejected the credentials. Please try again.", 401)
+            return HTMLResponse(
+                login_html(
+                    request_id,
+                    csrf,
+                    requested,
+                    selected_scopes=granted_scopes,
+                    error=f"{labels} rejected the credentials. Please try again.",
+                ),
+                status_code=401,
+                headers=_HEADERS,
+            )
         finally:
             subject_username = next(iter(credentials.values()))[0]
             credentials.clear()
@@ -119,7 +145,9 @@ def alma_oauth_routes(
         try:
             for connector, service_client in authenticated:
                 connector.sessions.put(subject, service_client)
-            callback = await provider.approve_authorization(request_id, subject=subject)
+            callback = await provider.approve_authorization(
+                request_id, subject=subject, scopes=granted_scopes
+            )
         except Exception:
             for connector, _ in authenticated:
                 connector.sessions.disconnect(subject)
@@ -143,59 +171,28 @@ def derive_subject(username: str, key: bytes) -> str:
     return f"university:{digest}"
 
 
-def _login_html(
-    request_id: str,
-    csrf: str,
-    connectors: tuple[OAuthServiceConnector, ...],
-) -> str:
-    service_names = ", ".join(item.label for item in connectors)
-    heading = f"Connect {service_names}"
-    groups = {item.credential_group for item in connectors}
-    university_fields = (
-        "<fieldset><legend>University account</legend><label>University username"
-        '<input name="username" autocomplete="username" required></label>'
-        '<label>University password<input name="password" type="password" '
-        'autocomplete="current-password" required></label></fieldset>'
-        if "university" in groups
-        else ""
-    )
-    ppi_fields = (
-        "<fieldset><legend>PPI account</legend><p>PPI uses your ZDV username with a "
-        'separate password.</p><label>PPI username<input name="ppi_username" '
-        'autocomplete="username" required></label><label>Separate PPI password'
-        '<input name="ppi_password" type="password" autocomplete="current-password" '
-        "required></label></fieldset>"
-        if "ppi" in groups
-        else ""
-    )
-    return (
-        "<!doctype html><html><head><meta charset=utf-8>"
-        '<meta name="viewport" content="width=device-width,initial-scale=1">'
-        "<title>Connect University of Tübingen</title>"
-        "<style>body{font:16px system-ui;margin:0;background:#f5f6f8;color:#17202a}"
-        "main{max-width:28rem;margin:8vh auto;padding:2rem;background:white;"
-        "border-radius:16px;box-shadow:0 8px 32px #0002}fieldset{border:0;padding:0}"
-        "label{display:block;margin:1rem 0}"
-        "input{box-sizing:border-box;width:100%;padding:.75rem;margin-top:.35rem}"
-        "button{width:100%;padding:.8rem;background:#155e75;color:white;border:0;"
-        "border-radius:8px;font-weight:600}</style></head><body><main>"
-        f"<h1>{escape(heading)}</h1><p>The service creates only the selected "
-        f"{escape(service_names)} session and immediately discards your password.</p>"
-        '<form method="post"><input type="hidden" name="request" value="'
-        f'{escape(request_id)}"><input type="hidden" name="csrf_token" value="'
-        f'{escape(csrf)}">{university_fields}{ppi_fields}'
-        "<button type=submit>Connect and return</button></form>"
-        "<p><small>No separate plugin account is created.</small></p></main></body></html>"
-    )
-
-
 def _message(message: str, status_code: int) -> HTMLResponse:
-    body = f"<!doctype html><html><body><main><p>{escape(message)}</p></main></body></html>"
-    return HTMLResponse(body, status_code=status_code, headers=_HEADERS)
+    return HTMLResponse(message_html(message), status_code=status_code, headers=_HEADERS)
 
 
 def _value(value: object) -> str:
     return value if isinstance(value, str) else ""
+
+
+def _selected_scopes(form: object, requested_scopes: list[str]) -> list[str]:
+    get = getattr(form, "get", None)
+    getlist = getattr(form, "getlist", None)
+    if not callable(get) or not callable(getlist):
+        raise ValueError("The service selection could not be read.")
+    if _value(get("scope_selection")) != "1":
+        return requested_scopes
+    selected = [value for value in getlist("scope") if isinstance(value, str)]
+    if not selected:
+        raise ValueError("Choose at least one service.")
+    if any(scope not in requested_scopes for scope in selected):
+        raise ValueError("The service selection is invalid.")
+    selected_set = set(selected)
+    return [scope for scope in requested_scopes if scope in selected_set]
 
 
 def _credentials_for(

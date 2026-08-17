@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from secrets import token_urlsafe
 from time import time
-from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
 from mcp.server.auth.provider import (
     AccessToken,
@@ -18,6 +16,7 @@ from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
 from pydantic import AnyUrl, BaseModel
 
 from tuebingen_plugin.oauth_store import OAuthStore
+from tuebingen_plugin.oauth_utils import append_query, opaque_token, without_secret
 
 DEFAULT_SCOPE = "alma:read"
 SUPPORTED_SCOPES = (
@@ -105,7 +104,7 @@ class SelfHostedOAuthProvider:
         scopes = params.scopes or [DEFAULT_SCOPE]
         if any(scope not in SUPPORTED_SCOPES for scope in scopes):
             raise AuthorizeError("invalid_scope", "Unsupported university service scope")
-        request_id = _opaque()
+        request_id = opaque_token()
         pending = PendingAuthorization(
             client_id=client.client_id,
             state=params.state,
@@ -121,7 +120,7 @@ class SelfHostedOAuthProvider:
             pending.model_dump(mode="json"),
             expires_at=self._clock() + self._pending_ttl,
         )
-        return _append_query(f"{self._issuer}oauth/university", request=request_id)
+        return append_query(f"{self._issuer}oauth/university", request=request_id)
 
     async def load_pending_authorization(
         self, request_id: str
@@ -133,14 +132,27 @@ class SelfHostedOAuthProvider:
             else None
         )
 
-    async def approve_authorization(self, request_id: str, *, subject: str) -> str:
+    async def approve_authorization(
+        self,
+        request_id: str,
+        *,
+        subject: str,
+        scopes: list[str] | None = None,
+    ) -> str:
         pending = await self.load_pending_authorization(request_id)
-        if pending is None or not self._store.delete("pending", request_id):
+        if pending is None:
             raise AuthorizeError("invalid_request", "Authorization request expired")
-        code_value = _opaque()
+        granted_scopes = scopes if scopes is not None else pending.scopes
+        if not granted_scopes:
+            raise AuthorizeError("invalid_scope", "Choose at least one service")
+        if any(scope not in pending.scopes for scope in granted_scopes):
+            raise AuthorizeError("invalid_scope", "A granted scope was not requested")
+        if not self._store.delete("pending", request_id):
+            raise AuthorizeError("invalid_request", "Authorization request expired")
+        code_value = opaque_token()
         code = AlmaAuthorizationCode(
             code=code_value,
-            scopes=pending.scopes,
+            scopes=granted_scopes,
             expires_at=self._clock() + self._code_ttl,
             client_id=pending.client_id,
             code_challenge=pending.code_challenge,
@@ -152,10 +164,10 @@ class SelfHostedOAuthProvider:
         self._store.put(
             "code",
             code_value,
-            _without_secret(code, "code"),
+            without_secret(code, "code"),
             expires_at=code.expires_at,
         )
-        return _append_query(
+        return append_query(
             str(pending.redirect_uri),
             code=code_value,
             state=pending.state,
@@ -206,12 +218,15 @@ class SelfHostedOAuthProvider:
         alma_refresh = AlmaRefreshToken.model_validate(refresh_token.model_dump())
         if client.client_id != alma_refresh.client_id:
             raise TokenError("invalid_grant", "Refresh token client mismatch")
+        granted_scopes = scopes or alma_refresh.scopes
+        if any(scope not in alma_refresh.scopes for scope in granted_scopes):
+            raise TokenError("invalid_scope", "Refresh token cannot expand its scopes")
         if self._store.delete_family(alma_refresh.family_id) == 0:
             raise TokenError("invalid_grant", "Refresh token was already used")
         return self._issue_pair(
             client_id=alma_refresh.client_id,
             subject=alma_refresh.subject,
-            scopes=scopes,
+            scopes=granted_scopes,
             resource=alma_refresh.resource,
         )
 
@@ -240,9 +255,9 @@ class SelfHostedOAuthProvider:
         self, *, client_id: str, subject: str, scopes: list[str], resource: str
     ) -> OAuthToken:
         now = int(self._clock())
-        family = _opaque()
-        access_value = _opaque()
-        refresh_value = _opaque()
+        family = opaque_token()
+        access_value = opaque_token()
+        refresh_value = opaque_token()
         access = AlmaAccessToken(
             token=access_value,
             client_id=client_id,
@@ -264,14 +279,14 @@ class SelfHostedOAuthProvider:
         self._store.put(
             "access",
             access_value,
-            _without_secret(access, "token"),
+            without_secret(access, "token"),
             expires_at=access.expires_at,
             family=family,
         )
         self._store.put(
             "refresh",
             refresh_value,
-            _without_secret(refresh, "token"),
+            without_secret(refresh, "token"),
             expires_at=refresh.expires_at,
             family=family,
         )
@@ -281,20 +296,3 @@ class SelfHostedOAuthProvider:
             scope=" ".join(scopes),
             refresh_token=refresh_value,
         )
-
-
-def _opaque() -> str:
-    return token_urlsafe(32)
-
-
-def _without_secret(model: BaseModel, field: str) -> dict[str, object]:
-    return model.model_dump(mode="json", exclude={field})
-
-
-def _append_query(url: str, **params: str | None) -> str:
-    parsed = urlparse(url)
-    query = [
-        (key, value) for key, values in parse_qs(parsed.query).items() for value in values
-    ]
-    query.extend((key, value) for key, value in params.items() if value is not None)
-    return urlunparse(parsed._replace(query=urlencode(query)))

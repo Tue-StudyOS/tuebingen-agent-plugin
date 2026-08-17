@@ -4,7 +4,13 @@
       "type": "http",
       "url": "https://plugin.example/mcp",
       "oauth_resource": "https://plugin.example/mcp",
-      "scopes": ["alma:read"]
+      "scopes": [
+        "alma:read",
+        "ilias:read",
+        "moodle:read",
+        "mail:read",
+        "ppi:read"
+      ]
     }
   }
 }

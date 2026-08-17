@@ -24,13 +24,17 @@ class _Provider:
     def __init__(self, scopes: list[str]) -> None:
         self.pending = _Pending(scopes)
         self.approved_subject: str | None = None
+        self.approved_scopes: list[str] | None = None
 
     async def load_pending_authorization(self, request_id: str):
         return self.pending if request_id == "request-id" else None
 
-    async def approve_authorization(self, request_id: str, *, subject: str) -> str:
+    async def approve_authorization(
+        self, request_id: str, *, subject: str, scopes: list[str] | None = None
+    ) -> str:
         assert request_id == "request-id"
         self.approved_subject = subject
+        self.approved_scopes = scopes
         return "https://client.example/callback?code=approved"
 
 
@@ -127,6 +131,95 @@ def test_login_form_renders_only_selected_credential_groups() -> None:
     assert 'name="password"' not in ppi_form
     assert 'name="password"' in mixed_form
     assert 'name="ppi_password"' in mixed_form
+
+
+def test_login_form_is_styled_accessible_and_explains_service_consent() -> None:
+    clients: list[_Client] = []
+    connectors = (
+        _connector("alma:read", "university", clients),
+        _connector("ilias:read", "university", clients),
+        _connector("moodle:read", "university", clients),
+        _connector("mail:read", "university", clients),
+        _connector("ppi:read", "ppi", clients),
+    )
+
+    with TestClient(
+        _app(_Provider(list(SUPPORTED_SCOPES)), connectors),
+        base_url="https://plugin.example",
+    ) as client:
+        form = client.get("/oauth/university?request=request-id").text
+
+    assert "Choose services" in form
+    assert 'class="service-option"' in form
+    assert 'name="scope"' in form
+    for scope in ("alma:read", "ilias:read", "moodle:read"):
+        assert f'value="{scope}" checked' in form
+    for scope in ("mail:read", "ppi:read"):
+        assert f'value="{scope}" checked' not in form
+    assert 'autocomplete="username"' in form
+    assert ":focus-visible" in form
+    assert "Your password is used only to create the selected sessions" in form
+
+
+def test_login_authorizes_only_the_user_selected_scope_subset() -> None:
+    clients: list[_Client] = []
+    connectors = tuple(
+        _connector(scope, "ppi" if scope == "ppi:read" else "university", clients)
+        for scope in SUPPORTED_SCOPES
+    )
+    provider = _Provider(list(SUPPORTED_SCOPES))
+
+    with TestClient(
+        _app(provider, connectors), base_url="https://plugin.example"
+    ) as client:
+        client.get("/oauth/university?request=request-id")
+        response = client.post(
+            "/oauth/university",
+            data={
+                "request": "request-id",
+                "csrf_token": client.cookies["oauth_csrf"],
+                "scope_selection": "1",
+                "scope": ["ilias:read", "mail:read"],
+                "username": "zxabc12",
+                "password": "university-password",
+            },
+            headers={"Origin": "null"},
+            follow_redirects=False,
+        )
+
+    assert response.status_code == 302
+    assert len(clients) == 2
+    assert provider.approved_scopes == ["ilias:read", "mail:read"]
+
+
+def test_login_rejects_a_scope_not_requested_by_the_oauth_client() -> None:
+    clients: list[_Client] = []
+    connectors = (
+        _connector("alma:read", "university", clients),
+        _connector("ppi:read", "ppi", clients),
+    )
+    provider = _Provider(["alma:read"])
+
+    with TestClient(
+        _app(provider, connectors), base_url="https://plugin.example"
+    ) as client:
+        client.get("/oauth/university?request=request-id")
+        response = client.post(
+            "/oauth/university",
+            data={
+                "request": "request-id",
+                "csrf_token": client.cookies["oauth_csrf"],
+                "scope_selection": "1",
+                "scope": "ppi:read",
+                "ppi_username": "zxabc12",
+                "ppi_password": "ppi-password",
+            },
+            headers={"Origin": "null"},
+        )
+
+    assert response.status_code == 400
+    assert clients == []
+    assert provider.approved_subject is None
 
 
 def test_mixed_login_rejects_different_zdv_identities_before_authentication() -> None:

@@ -53,6 +53,16 @@ records.
 - **Expected result:** Separate source-labelled records; Mail remains disconnected.
 - **Fixture:** Review ILIAS and Moodle records with one dated task each.
 
+### 6a. Combined consent-page subset
+
+- **Action:** Start the bundled connector authorization, leave Alma, ILIAS, and Moodle selected,
+  and leave Mail and PPI unselected.
+- **Expected behavior:** The page clearly labels all five services, asks only for University
+  credentials, and returns a token limited to the three confirmed scopes.
+- **Expected result:** Alma, ILIAS, and Moodle tools work; Mail and PPI return a scope-specific
+  authorization challenge and no Mail or PPI session exists.
+- **Fixture:** Review University account with access to all three academic services.
+
 ### 7. Mail read isolation
 
 - **Prompt:** Show unread University mail subjects, then open the message I select.

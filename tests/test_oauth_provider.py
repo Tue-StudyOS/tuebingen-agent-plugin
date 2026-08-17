@@ -144,6 +144,31 @@ async def test_refresh_token_cannot_be_exchanged_twice() -> None:
 
 
 @pytest.mark.asyncio
+async def test_refresh_token_cannot_expand_its_original_scopes() -> None:
+    from mcp.server.auth.provider import TokenError
+
+    provider = _provider()
+    client = _client()
+    login_url = await provider.authorize(client, _params(scopes=["alma:read"]))
+    request_id = parse_qs(urlparse(login_url).query)["request"][0]
+    callback = await provider.approve_authorization(request_id, subject="student")
+    code = await provider.load_authorization_code(
+        client, parse_qs(urlparse(callback).query)["code"][0]
+    )
+    assert code is not None
+    initial = await provider.exchange_authorization_code(client, code)
+    assert initial.refresh_token is not None
+    refresh = await provider.load_refresh_token(client, initial.refresh_token)
+    assert refresh is not None
+
+    with pytest.raises(TokenError, match="scope"):
+        await provider.exchange_refresh_token(client, refresh, ["alma:read", "mail:read"])
+
+    still_valid = await provider.load_refresh_token(client, initial.refresh_token)
+    assert still_valid is not None
+
+
+@pytest.mark.asyncio
 async def test_encrypted_store_restores_oauth_state_without_raw_artifacts(
     tmp_path: Path,
 ) -> None:
@@ -201,6 +226,39 @@ async def test_authorize_accepts_independent_learning_service_scopes() -> None:
     assert urlparse(login_url).path == "/oauth/university"
     assert pending is not None
     assert pending.scopes == ["ilias:read", "moodle:read"]
+
+
+@pytest.mark.asyncio
+async def test_approval_can_grant_a_consent_subset_of_requested_scopes() -> None:
+    provider = _provider()
+    client = _client()
+    login_url = await provider.authorize(
+        client, _params(scopes=["alma:read", "ilias:read", "mail:read"])
+    )
+    request_id = parse_qs(urlparse(login_url).query)["request"][0]
+
+    callback = await provider.approve_authorization(
+        request_id, subject="student", scopes=["alma:read", "ilias:read"]
+    )
+    code = await provider.load_authorization_code(
+        client, parse_qs(urlparse(callback).query)["code"][0]
+    )
+
+    assert code is not None
+    assert code.scopes == ["alma:read", "ilias:read"]
+
+
+@pytest.mark.asyncio
+async def test_approval_rejects_scope_escalation() -> None:
+    provider = _provider()
+    client = _client()
+    login_url = await provider.authorize(client, _params(scopes=["alma:read"]))
+    request_id = parse_qs(urlparse(login_url).query)["request"][0]
+
+    with pytest.raises(AuthorizeError, match="not requested"):
+        await provider.approve_authorization(
+            request_id, subject="student", scopes=["alma:read", "mail:read"]
+        )
 
 
 @pytest.mark.asyncio

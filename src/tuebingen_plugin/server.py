@@ -43,6 +43,7 @@ from tuebingen_plugin.ppi_tools import register_ppi_tools
 from tuebingen_plugin.public_client import PublicClientFactory
 from tuebingen_plugin.public_tools import register_public_tools
 from tuebingen_plugin.request_limits import RequestBodyLimitMiddleware
+from tuebingen_plugin.scope_guard import McpToolScopeGuard, private_tool_scopes
 from tuebingen_plugin.service_login import (
     Authenticator,
     OAuthServiceConnector,
@@ -288,9 +289,17 @@ def create_app(
     app.router.routes = [*public_routes, *app.router.routes]
 
     verifier = token_verifier or ProviderTokenVerifier(provider)
-    authenticated_context = AuthContextMiddleware(cast(ASGIApp, app))
+    scope_guard = McpToolScopeGuard(
+        AuthContextMiddleware(cast(ASGIApp, app)),
+        tool_scopes=private_tool_scopes(),
+        resource_metadata_url=(
+            f"{str(config.public_base_url).rstrip('/')}"
+            "/.well-known/oauth-protected-resource/mcp"
+        ),
+        invalidate_token=provider.revoke_token,
+    )
     authenticated = AuthenticationMiddleware(
-        authenticated_context,
+        scope_guard,
         backend=BearerAuthBackend(verifier),
     )
     limited = RequestBodyLimitMiddleware(authenticated)

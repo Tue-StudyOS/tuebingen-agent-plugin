@@ -26,18 +26,27 @@ class _IliasClient:
         return [{"title": "AI Lab"}]
 
 
+class _RejectIfUsed:
+    def __init__(self) -> None:
+        raise AssertionError("a deselected service must not be created")
+
+
 def _challenge(verifier: str) -> str:
     digest = hashlib.sha256(verifier.encode()).digest()
     return base64.urlsafe_b64encode(digest).decode().rstrip("=")
 
 
-def test_oauth_login_creates_only_the_requested_ilias_session() -> None:
+def test_oauth_login_creates_only_the_user_selected_ilias_session() -> None:
     settings = Settings(
         public_base_url="https://plugin.example",
         allowed_hosts="plugin.example,testserver",
         allowed_origins="https://plugin.example",
     )
-    app = create_app(settings, ilias_client_factory=_IliasClient)
+    app = create_app(
+        settings,
+        alma_client_factory=_RejectIfUsed,
+        ilias_client_factory=_IliasClient,
+    )
     verifier = "b" * 48
 
     with TestClient(app, base_url="https://plugin.example") as client:
@@ -48,7 +57,7 @@ def test_oauth_login_creates_only_the_requested_ilias_session() -> None:
                 "token_endpoint_auth_method": "none",
                 "grant_types": ["authorization_code", "refresh_token"],
                 "response_types": ["code"],
-                "scope": "ilias:read",
+                "scope": "alma:read ilias:read",
             },
         )
         assert registration.status_code == 201
@@ -62,21 +71,24 @@ def test_oauth_login_creates_only_the_requested_ilias_session() -> None:
                 "code_challenge": _challenge(verifier),
                 "code_challenge_method": "S256",
                 "state": "agent-state",
-                "scope": "ilias:read",
+                "scope": "alma:read ilias:read",
                 "resource": "https://plugin.example/mcp",
             },
             follow_redirects=False,
         )
         login_url = authorization.headers["location"]
         login_form = client.get(login_url)
-        assert "Connect ILIAS" in login_form.text
-        assert "Alma" not in login_form.text
+        assert "Connect your study services" in login_form.text
+        assert "Alma" in login_form.text
+        assert "ILIAS" in login_form.text
         request_id = parse_qs(urlparse(login_url).query)["request"][0]
         approved = client.post(
             "/oauth/university",
             data={
                 "request": request_id,
                 "csrf_token": client.cookies["oauth_csrf"],
+                "scope_selection": "1",
+                "scope": "ilias:read",
                 "username": "student",
                 "password": "valid-password",
             },
@@ -84,7 +96,7 @@ def test_oauth_login_creates_only_the_requested_ilias_session() -> None:
             follow_redirects=False,
         )
         callback = parse_qs(urlparse(approved.headers["location"]).query)
-        token = client.post(
+        token_response = client.post(
             "/token",
             data={
                 "grant_type": "authorization_code",
@@ -95,11 +107,12 @@ def test_oauth_login_creates_only_the_requested_ilias_session() -> None:
                 "resource": "https://plugin.example/mcp",
             },
         ).json()
+        assert token_response["scope"] == "ilias:read"
         result = client.post(
             "/mcp",
             headers={
                 "Accept": "application/json, text/event-stream",
-                "Authorization": f"Bearer {token['access_token']}",
+                "Authorization": f"Bearer {token_response['access_token']}",
             },
             json={
                 "jsonrpc": "2.0",

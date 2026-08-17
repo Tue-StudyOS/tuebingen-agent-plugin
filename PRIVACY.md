@@ -68,11 +68,13 @@ component.
 The project-owned OAuth service authorizes the agent without creating a plugin profile.
 Its login page submits credentials over TLS directly to the hosted service. Credential
 values are never MCP tool arguments, model-visible output, or deployment configuration. The
-service creates sessions only for the scopes requested by the client and discards the
-submitted password. Alma, ILIAS, Moodle, and Mail use University credentials. PPI uses the
+service presents the scopes requested by the client and creates sessions only for the subset the
+user confirms. In the bundled Codex flow, Mail and PPI are not initially selected. Submitted
+passwords are discarded immediately. Alma, ILIAS, Moodle, and Mail use University credentials. PPI uses the
 same ZDV username with a separate PPI password; when scopes from both credential groups are
 requested together, their normalized ZDV usernames must match. OAuth tokens never contain
-credentials or cookies. Each upstream service session is stored and revoked independently.
+credentials or cookies and cannot gain additional scopes during token refresh. Each upstream
+service session is stored and revoked independently.
 Private data can render in the isolated inline MCP Apps component.
 
 The service retains each authenticated upstream session for up to eight hours. When
