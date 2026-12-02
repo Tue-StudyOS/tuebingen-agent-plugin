@@ -6,7 +6,7 @@
   "plugins": [
     {
       "name": "tuebingen-study-desktop",
-      "source": "./desktop-plugin",
+      "source": "./",
       "description": "Plan Tuebingen courses and deadlines with a local, opt-in, read-only helper."
     }
   ],

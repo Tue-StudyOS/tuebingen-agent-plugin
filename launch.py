@@ -53,7 +53,7 @@ def main() -> None:
     if not executable.is_file() or not (target / "ready").is_file():
         raise SystemExit(
             "Local dependencies are not prepared. In your source checkout, "
-            "run: python3 desktop-plugin/launch.py --prepare"
+            "run: python3 launch.py --prepare"
         )
     # Avoid accidental dependence on the host's working directory or PYTHONPATH.
     env = {key: value for key, value in os.environ.items() if not key.startswith("PYTHON")}

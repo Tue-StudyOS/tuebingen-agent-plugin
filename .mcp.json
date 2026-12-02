@@ -1,15 +1,10 @@
 {
   "mcpServers": {
-    "tuebingen": {
-      "type": "http",
-      "url": "https://plugin.example/mcp",
-      "oauth_resource": "https://plugin.example/mcp",
-      "scopes": [
-        "alma:read",
-        "ilias:read",
-        "moodle:read",
-        "mail:read",
-        "ppi:read"
+    "tuebingen-study-local": {
+      "type": "stdio",
+      "command": "python3",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/launch.py"
       ]
     }
   }

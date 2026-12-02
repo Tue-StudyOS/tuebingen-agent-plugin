@@ -1,224 +1,91 @@
-# Uni Tuebingen StudyOS
+# Tuebingen Study: desktop developer preview
 
-![Uni Tuebingen StudyOS logo](assets/logo.png)
+Independent community project by Sebastian Boehler, not an official University of
+Tübingen service. The source stays in the Tue-StudyOS organization. No service is
+hosted by the publisher; this package starts one stdio process on the local computer.
 
-An independent, open-source Agent Plugin for anonymous campus and course discovery plus
-opt-in, read-only University of Tuebingen Alma, ILIAS, Moodle, Mail, and PPI workflows
-in compatible ChatGPT, Codex, and MCP clients.
+## Install the developer preview
 
-> [!IMPORTANT]
-> This community project is not an official service of the University of Tuebingen. University and service names identify interoperable systems; they do not imply endorsement.
+Requires macOS or Linux, Python on PATH, Git, and [uv](https://docs.astral.sh/uv/).
+Clone or unpack this exact version and explicitly prepare its pinned local runtime
+from the repository root:
 
-## Desktop developer preview
-
-The independent [local-first desktop package](desktop-plugin/) runs on a user's computer
-with no publisher-operated server. It is separate from the hosted implementation described
-below. No University credentials go into chat; the private development mode is off by default.
-
-## Status
-
-The current implementation is a hosted-ready, single-container MCP and OAuth service. The public
-deployment is not live until an authorized operator chooses a host and publishes the final MCP
-URL. End users will not install Python, clone a wrapper, provide credentials in chat, create a
-separate plugin account, or create an `.env` file.
-
-The implementation provides:
-
-- thirty-five anonymous public reads covering modules, lectures, events, talks,
-  canteens, buildings, rooms, occupancy, sports, directory entries, TIMMS, and
-  Praxisportal projects, including source-labelled course discovery;
-- ten OAuth-scoped Alma tools for connection status, profile, timetable, progress,
-  exams, enrolments, planning, catalogue access, report listing, and explicit PDFs;
-- all eight read methods exposed by the pinned ILIAS client and all eight exposed by
-  the pinned Moodle client, each under an independent service scope;
-- three independently scoped Mail reads for folders, message summaries, and selected
-  plain-text messages, with an intentionally memory-only upstream session;
-- three independently scoped PPI reads for the protocol catalogue, existing borrowed
-  entitlements, and explicitly selected ZIP archives;
-- a project-owned OAuth 2.1 authorization-code service with PKCE, dynamic client registration, refresh-token rotation, and revocation;
-- adaptive inline MCP Apps components on every tool, with evidence tables, status
-  badges, recursive records, event timelines, occupancy gauges, source timestamps,
-  canteen menus, buildings, study rooms, course sources, research-talk cards, Mail,
-  PPI, and availability;
-- isolated eight-hour upstream cookie sessions with optional encrypted SQLite persistence
-  and no password persistence; Mail sessions are never persisted;
-- a Streamable HTTP MCP endpoint, plugin manifest, workflow skills, container, generic
-  Caddy/Compose deployment, optional Fly.io example, and CI.
-- eight focused workflow skills, including a source-labelled daily brief that never reads
-  Mail, official documents, or PPI archives without the corresponding explicit request.
-
-Read the [design specification](docs/superpowers/specs/2026-08-09-tuebingen-agent-plugin-design.md) for the trust and product boundaries.
-
-## Privacy model
-
-The agent never receives university credentials. During OAuth authorization, the host opens the
-plugin's service-selection and login page in its in-app browser. The bundled Codex configuration
-advertises every supported read scope so the page can offer Alma, ILIAS, Moodle, Mail, and PPI in
-one coherent flow. Alma, ILIAS, and Moodle are selected initially; private Mail and PPI access
-remain off until explicitly selected. The resulting token contains only the confirmed subset.
-That page sends credentials over TLS directly to the same hosted service; values never become MCP
-tool arguments or model-visible output. The service authenticates only the selected connectors and
-discards submitted passwords. Alma, ILIAS, Moodle, and Mail use University credentials; PPI uses
-the same ZDV username with its separate PPI password. Each service has a separate OAuth scope and
-session record.
-
-With persistence configured, Alma, ILIAS, Moodle, and PPI cookie jars plus OAuth metadata
-are encrypted with AES-GCM before SQLite storage. Mail remains memory-only even then. Opaque
-authorization codes and tokens are indexed only by keyed hashes and are never stored in raw
-form. Restart and deployment restore still-valid persisted sessions; disconnect, upstream
-expiry, the eight-hour limit, corruption, or key rotation fails closed. Without both
-persistence variables, the deliberately lean in-memory behavior remains. There is no local
-`.env` discovery, credential fallback, password storage, user-profile database, shared
-private-data cache, or shared private course index.
-
-## Tool surface
-
-- Alma public catalogue: module search, filters and safe-origin detail; current lectures.
-- Campus: events, canteens, buildings, seats, gym/KUF occupancy and fitness offers.
-- Rooms: resource discovery, scheduling rules, start/end intervals, date availability,
-  periods and calendars. These remain read-only and never create a booking.
-- Discovery: source-labelled public and connected course search, the public directory,
-  research talks, TIMMS search/tree/streams, and Praxisportal filters, projects and
-  subscription-type metadata.
-- `alma:read`: connection, profile, timetable, evidence-backed progress, exams,
-  enrolments, course catalogue, study planner and explicitly selected reports.
-- `ilias:read`: root navigation, memberships, tasks, deadlines, selected content,
-  forums, exercises and course assignments.
-- `moodle:read`: dashboard, calendar, courses, safe course detail, grades,
-  notifications, categories and messages.
-- `mail:read`: folders, bounded message summaries, and explicitly selected plain-text
-  messages. HTML, tracking content, attachment bytes, and message mutations are excluded.
-- `ppi:read`: protocol catalogue, existing borrowed entitlements, and explicitly selected
-  ZIP archives. Signup, borrowing, and token requests are excluded.
-
-The plugin is intentionally a thin but security-enforcing adapter. It preserves safe
-structured wrapper records with source and retrieval time, while validating outbound targets
-and projecting models that include hidden form or mutation state onto explicit allowlists.
-It never exposes authenticated HTML, cookies, CSRF/session fields, signed report URLs, or
-untrusted markup. Small derived views remain evidence-bound.
-
-`alma_academic_progress` counts only numeric credits whose ALMA exam record has an explicit
-passed status. If no such rows are present, `earned_credits` is `null`,
-`verified_passed_credits` is the sum of the explicit evidence (possibly zero), and the original
-records remain available. Aggregate `PV` account rows are preserved but are not relabelled as
-passed courses.
-
-## Local operator development
-
-End users do not perform these steps. Contributors and deployment operators can run:
-
-```bash
-uv sync --python 3.13 --extra dev
-uv run pytest
-uv run tuebingen-plugin
+```sh
+python3 launch.py --prepare
 ```
 
-Copy the variable names from `.env.example` into the process environment; the application deliberately does not load dotenv files. `PUBLIC_BASE_URL` is both the HTTPS OAuth issuer and the base of the MCP resource URL. Configure both `SERVICE_STATE_DATABASE_PATH` and `SERVICE_STATE_ENCRYPTION_KEY`, or neither; partial or malformed persistence configuration stops startup. The previous `ALMA_SESSION_*` variable names remain accepted for v0.2 deployment compatibility.
+Preparation resolves the checked-in lock into a user-local environment. It does
+not touch university accounts, and installing or launching the plugin never
+installs packages. Repeat preparation when an update changes the lockfile.
 
-The production endpoints are:
+**Claude Code 2.1.328 or newer** (from the Tue-StudyOS repo marketplace):
 
-- `POST /mcp` — Streamable HTTP MCP
-- `GET /.well-known/oauth-protected-resource/mcp` — OAuth resource metadata
-- `GET /.well-known/oauth-authorization-server` — authorization-server metadata
-- `GET /.well-known/openai-apps-challenge` — optional plain-text publisher-domain challenge
-- `GET|POST /authorize`, `POST /token`, `POST /register`, `POST /revoke` — OAuth endpoints
-- `GET|POST /oauth/university` — scope-selected University or PPI service login
-- `GET|POST /oauth/alma` — compatibility alias for existing clients
-- `GET|POST /connect/alma` — one-time Alma connection flow
-- `GET|POST /disconnect/alma` — one-time disconnect flow
-- `GET /healthz` — dependency-free readiness
-
-## Hosting requirements
-
-The MCP endpoint and OAuth service run in one small OCI container with one HTTP port and no background worker. Any host is suitable when it provides HTTPS, deployment secrets, outbound access to University services, and roughly 512 MB memory. Encrypted restart-safe state additionally needs a persistent writable POSIX volume. SQLite is intentionally single-instance for this release; do not run multiple replicas against copied or network-shared database files.
-
-Cloudflare can front the service for DNS, WAF, and edge rate limiting. This Python/SQLite release
-is not a Cloudflare Workers application. The generic production path is one Linux host running the
-included app container and Caddy reverse proxy:
-
-```bash
-cp deploy/.env.production.example deploy/.env.production
-# Edit the untracked file with the real hostname and a newly generated encryption key.
-docker compose --env-file deploy/.env.production -f deploy/compose.yaml up -d --build
+```text
+/plugin install tuebingen-study-desktop --marketplace Tue-StudyOS/tuebingen-agent-plugin
 ```
 
-Caddy obtains and renews TLS certificates. The application port remains private to the Compose
-network, while its encrypted SQLite state and Caddy state use named volumes. Before distributing
-the plugin, write the live endpoint into `.mcp.json` and every bundled skill dependency:
+For a one-session local test from the checkout:
 
-```bash
-uv run python scripts/configure_plugin_endpoint.py https://studyos.example.edu/mcp
+```sh
+claude --plugin-dir "$PWD"
 ```
 
-The committed `plugin.example` endpoint is intentionally non-routable so a stale development
-deployment cannot be mistaken for production.
+**Codex / ChatGPT desktop local execution**, using the same GitHub marketplace:
 
-## Fly.io example
-
-The included `fly.toml` targets one shared CPU in Frankfurt with 512 MB. Before the first deploy:
-
-```bash
-fly apps create tuebingen-agent-plugin
-fly volumes create plugin_state --region fra --size 1
-fly secrets set \
-  SERVICE_STATE_ENCRYPTION_KEY=REPLACE_WITH_URLSAFE_BASE64_32_BYTE_KEY
-fly deploy
+```sh
+codex plugin marketplace add Tue-StudyOS/tuebingen-agent-plugin --ref main
+codex plugin add tuebingen-study-desktop@tue-studyos
 ```
 
-Mount the volume at `/data` before using the persistent example. Compatible clients register
-through the built-in dynamic registration endpoint. They may request one service directly or let
-the user grant a subset in the combined consent page; no external identity tenant, API audience,
-or user-profile service is required. Store
-`FLY_API_TOKEN` as a GitHub Actions secret to use the manual deployment workflow.
+The OpenAI configuration is the portable Agent Plugins 1.0 package. Claude
+Code uses a thin compatibility manifest; both use the same skills and launcher.
+The runtime starts with nine public tools and does not discover dotenv files.
 
-## Public-directory readiness
+The opt-in private mode is a development interface only. Enable it only for an
+authorized local account by configuring `TUE_ENABLE_PRIVATE_READS=1` and the
+existing wrapper's local process credentials outside chat. No password is a tool
+parameter, stored by this plugin or combined into an install package. Private
+tools remain absent by default. Exact allowlisting excludes mail, raw records,
+quizzes and registration/submission/write tools. The private development subset
+is upcoming study items, exam dates, ILIAS deadlines and timetable.
+The test suite uses synthetic local inputs; no live student login is tested by CI.
 
-The repository includes production listing metadata, original logo assets, support/privacy/terms
-documents, the OpenAI domain-challenge route, and reviewer cases. See the
-[publication dossier](docs/publication/submission.md) and
-[reviewer tests](docs/publication/reviewer-tests.md).
+Authentication running on a user's computer does **not** make model processing
+offline: if a user asks the host to summarize a private tool result, the selected
+result can be processed by that host. Review allowed data and platform controls
+before enabling this mode.
 
-Current OpenAI policy does not approve unofficial third-party connectors and treats passwords as
-restricted authentication data. A public-directory submission therefore still requires
-University authorization and an acceptable University-operated or explicitly review-approved
-authentication arrangement. A private or local pilot can be tested independently, but must not be
-described as an approved public plugin.
+## Off-campus access and eduVPN
 
-## Verification
+The [University’s ZDV setup page](https://uni-tuebingen.de/en/2178) points to
+the official eduVPN client and sign-in instructions. Some instructions require
+a University login. Follow the [current service status](https://uni-tuebingen.de/en/304541)
+for off-campus restrictions and second-factor enrollment requirements.
 
-```bash
-uv run ruff format --check .
-uv run ruff check .
-uv run mypy src
-uv run pytest
-uv run python scripts/check_line_count.py
-for skill in skills/*; do uv run python scripts/validate_skill.py "$skill"; done
-uv build
-uv run pip-audit
-docker build -t tuebingen-agent-plugin:test .
-python /path/to/plugin-creator/scripts/validate_plugin.py .
-```
+Get the [official eduVPN app](https://app.eduvpn.org/), choose Universität
+Tübingen and sign in with MFA on the same machine that runs the plugin. Retry
+the affected tool after connecting. The [direct ZDV eduVPN portal](https://eduvpn.zdv.uni-tuebingen.de/)
+is also available for user-managed access. The portal may offer configurations
+for supported VPN clients after sign-in; which ones Tübingen offers was not verified. The plugin does not
+create, download or manage VPN profiles, pass VPN credentials through chat, or
+change system networking. Its `campus_reachability` tool uses one unauthenticated
+HEAD request per fixed service (Alma, ILIAS and Moodle), does not follow redirects
+and returns only reachability/status codes. It does not assert that a VPN is
+connected or sign-in has succeeded.
 
-The automated suite uses synthetic clients at the upstream boundary. A release still requires
-dedicated test accounts to manually validate live Alma, ILIAS, Moodle, Mail, PPI, expiry,
-reconnect, report, archive, and disconnect behavior.
+## Distribution status
 
-## Scope and roadmap
+Developer preview, not listed or approved. Verified identity for the directory
+listing is separate from GitHub source ownership. Before a public directory submission,
+confirm local-MCP eligibility with OpenAI and authorization/terms for connected
+University services; do not assume that desktop execution exempts the package
+from the authentication-data or unofficial-connector guidelines. Replace the
+prototype authentication setup with a supported local sign-in and session boundary,
+prepare the supported desktop artifact with runtime dependencies, and test a
+clean install. Private workflows require the configured local computer to be
+available; don't claim phone-only or unattended cloud access.
 
-The current release is read-only. Its in-chat UI renders public campus logistics, course
-discovery, research talks, and the linked Alma, ILIAS, Moodle, Mail, and PPI data surfaces.
-Public room availability is not a booking. A future booking flow must use a short-lived opaque
-intent and a widget-only commit action after explicit human confirmation; it will not be added
-until the upstream submission contract is verified. The plugin does not include professor
-roster or grading tools, registrations, submissions, outbound messages, Mail mutations, or
-PPI signup, borrowing, and token requests. Those higher-risk surfaces require separate scopes
-and confirmation policies rather than extending the current read scopes. See the design specification for the original boundaries and
-[secure state notes](docs/session-storage.md) for the backend.
+- [Desktop-only plugins](https://developers.openai.com/plugins/deploy/desktop-only)
+- [Plugin guidelines](https://developers.openai.com/plugins/plugin-guidelines)
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md),
-[PRIVACY.md](PRIVACY.md), [SUPPORT.md](SUPPORT.md), and [TERMS.md](TERMS.md) before
-contributing or operating the service.
-
-## License
-
-Apache-2.0. See [LICENSE](LICENSE).
+The previous hosted implementation is preserved on the [archive branch](https://github.com/Tue-StudyOS/tuebingen-agent-plugin/tree/archive/hosted-mcp). It is not part of this package.

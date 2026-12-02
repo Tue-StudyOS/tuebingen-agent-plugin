@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "tuebingen-study-desktop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Plan Tuebingen courses and deadlines with a local, opt-in, read-only helper.",
   "author": {
     "name": "Sebastian Boehler"
@@ -28,9 +28,9 @@
         ],
         "composerIcon": "./assets/icon.png",
         "logo": "./assets/icon.png",
-        "websiteURL": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin/tree/main/desktop-plugin",
-        "privacyPolicyURL": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin/blob/main/desktop-plugin/PRIVACY.md",
-        "termsOfServiceURL": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin/blob/main/desktop-plugin/TERMS.md"
+        "websiteURL": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin",
+        "privacyPolicyURL": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin/blob/main/PRIVACY.md",
+        "termsOfServiceURL": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin/blob/main/TERMS.md"
       }
     }
   }

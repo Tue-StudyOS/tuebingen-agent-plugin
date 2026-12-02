@@ -3,17 +3,7 @@ name: Desktop preview
 on:
   push:
     branches: [main]
-    paths:
-      - "desktop-plugin/**"
-      - ".agents/plugins/**"
-      - ".claude-plugin/**"
-      - ".github/workflows/desktop-preview.yml"
   pull_request:
-    paths:
-      - "desktop-plugin/**"
-      - ".agents/plugins/**"
-      - ".claude-plugin/**"
-      - ".github/workflows/desktop-preview.yml"
   workflow_dispatch:
 
 permissions:
@@ -28,12 +18,10 @@ jobs:
         with:
           version: "0.9.5"
       - name: Test pinned desktop package
-        working-directory: desktop-plugin
         run: |
           uv sync --frozen --python 3.13
           uv run --frozen python smoke_test.py
       - name: Audit the desktop runtime
-        working-directory: desktop-plugin
         run: |
           runtime="$(uv run --frozen python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
           uvx --python 3.13 pip-audit==2.10.1 --path "$runtime"

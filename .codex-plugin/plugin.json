@@ -1,35 +1,34 @@
 {
-  "name": "tuebingen-agent-plugin",
-  "version": "0.7.0",
-  "description": "Unofficial read-only campus, course, Talks, Mail, PPI, Alma, ILIAS, and Moodle workflows for Tuebingen students.",
+  "name": "tuebingen-study-desktop",
+  "version": "0.1.1",
+  "description": "Plan Tuebingen courses and deadlines with a local, opt-in, read-only helper.",
   "author": {
-    "name": "Sebastian Boehler",
-    "url": "https://github.com/Tue-StudyOS"
+    "name": "Sebastian Boehler"
   },
   "homepage": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin",
   "repository": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin",
   "license": "Apache-2.0",
-  "keywords": ["tuebingen", "university", "alma", "mcp", "education"],
+  "keywords": [
+    "tuebingen",
+    "education",
+    "local",
+    "study-planning"
+  ],
   "skills": "./skills/",
-  "mcpServers": "./.mcp.json",
+  "mcpServers": "./mcp.codex.json",
+  "requires_local_executor": true,
   "interface": {
-    "displayName": "Uni Tuebingen StudyOS",
-    "shortDescription": "Unofficial campus and study-service reads",
-    "longDescription": "An unofficial community connector for public Tuebingen campus information and independently linked, read-only Alma, ILIAS, Moodle, Mail, and PPI data.",
+    "displayName": "Tuebingen Study",
+    "shortDescription": "Independent, local-first study planning",
     "developerName": "Sebastian Boehler",
     "category": "Education",
-    "capabilities": ["Read-only", "Public data", "Independent service linking"],
+    "defaultPrompt": [
+      "What study deadlines need my attention this week?"
+    ],
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/icon.png",
     "websiteURL": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin",
     "privacyPolicyURL": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin/blob/main/PRIVACY.md",
-    "termsOfServiceURL": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin/blob/main/TERMS.md",
-    "defaultPrompt": [
-      "Show today's Tuebingen talks and campus events.",
-      "Find courses across public and connected services.",
-      "Show my verified academic progress and timetable."
-    ],
-    "brandColor": "#155E75",
-    "composerIcon": "./assets/icon.png",
-    "logo": "./assets/logo.png",
-    "logoDark": "./assets/logo-dark.png"
+    "termsOfServiceURL": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin/blob/main/TERMS.md"
   }
 }

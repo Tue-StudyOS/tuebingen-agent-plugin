@@ -27,7 +27,7 @@ runtime are needed to try the local package.
 - Use only a permitted test account for end-to-end live authentication, including
   service reachability off campus and session expiry. Do not use student records
   as directory demo data.
-- Keep the desktop runtime's audit clean. Hosted service CI is separate.
+- Keep the desktop runtime's audit clean. The retired hosted implementation is on the archive branch.
 
 [OpenAI desktop submission](https://developers.openai.com/plugins/deploy/desktop-only)
 · [Claude Code distribution](https://code.claude.com/docs/en/plugins/publish)

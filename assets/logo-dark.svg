@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
-  <title id="title">Uni Tuebingen StudyOS dark logo</title>
-  <rect width="512" height="512" rx="112" fill="#082F49"/>
-  <path d="M112 112h288v72H292v216h-72V184H112z" fill="#ECFEFF"/>
-  <path d="M328 232c52 0 88 30 88 76 0 58-51 92-124 92h-36v-68h42c28 0 46-8 46-24 0-12-10-18-28-18h-60v-58z" fill="#22D3EE"/>
-</svg>

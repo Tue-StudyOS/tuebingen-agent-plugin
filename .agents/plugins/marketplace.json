@@ -8,7 +8,7 @@
       "name": "tuebingen-study-desktop",
       "source": {
         "source": "local",
-        "path": "./desktop-plugin"
+        "path": "./"
       },
       "policy": {
         "installation": "AVAILABLE",
