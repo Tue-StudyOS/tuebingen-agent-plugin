@@ -9,4 +9,4 @@ dependencies = ["tue-api-wrapper[mcp]==0.4.1", "mcp==1.30.0"]
 package = false
 
 [tool.uv.sources]
-tue-api-wrapper = { git = "https://github.com/Tue-StudyOS/tue-api-wrapper", rev = "e3b14150364411958f0d32b743c9384f637ebd21", subdirectory = "package" }
+tue-api-wrapper = { git = "https://github.com/Tue-StudyOS/tue-api-wrapper", rev = "82af97b4b2346f1340130d0f14404a324d7c0c8a", subdirectory = "package" }

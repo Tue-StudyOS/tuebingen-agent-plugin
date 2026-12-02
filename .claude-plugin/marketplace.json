@@ -1,0 +1,14 @@
+{
+  "name": "tue-studyos",
+  "owner": {
+    "name": "Sebastian Boehler"
+  },
+  "plugins": [
+    {
+      "name": "tuebingen-study-desktop",
+      "source": "./desktop-plugin",
+      "description": "Plan Tuebingen courses and deadlines with a local, opt-in, read-only helper."
+    }
+  ],
+  "description": "Local-first Tuebingen study tools by Sebastian Boehler"
+}

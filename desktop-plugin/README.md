@@ -4,13 +4,43 @@ Independent community project by Sebastian Boehler, not an official University o
 Tübingen service. The source stays in the Tue-StudyOS organization. No service is
 hosted by the publisher; this package starts one stdio process on the local computer.
 
-## Try locally
+## Install the developer preview
 
-Run `uv sync --frozen` in this directory (macOS/Linux with Python 3.11–3.13).
-Use `mcp.json` in a compatible desktop development install, or run
-`.venv/bin/python run.py` as a local stdio MCP server. The first run exposes only
-nine public tools. The runtime starts from the prepared environment, never
-installs packages on invocation, and does not discover dotenv files.
+Requires macOS or Linux, Python on PATH, Git, and [uv](https://docs.astral.sh/uv/).
+Clone or unpack this exact version and explicitly prepare its pinned local runtime
+from the repository root:
+
+```sh
+python3 desktop-plugin/launch.py --prepare
+```
+
+Preparation resolves the checked-in lock into a user-local environment. It does
+not touch university accounts, and installing or launching the plugin never
+installs packages. Repeat preparation when an update changes the lockfile.
+
+**Claude Code 2.1.328 or newer** (from the repo marketplace once the catalog is pushed):
+
+```text
+/plugin install tuebingen-study-desktop --marketplace Tue-StudyOS/tuebingen-agent-plugin
+```
+
+For a one-session local test from the checkout:
+
+```sh
+claude --plugin-dir ./desktop-plugin
+```
+
+**Codex / ChatGPT desktop local execution**, from a checkout containing the
+repo marketplace:
+
+```sh
+codex plugin marketplace add .
+codex plugin add tuebingen-study-desktop@tue-studyos
+```
+
+The OpenAI configuration is the portable Agent Plugins 1.0 package. Claude
+Code uses a thin compatibility manifest; both use the same skills and launcher.
+The runtime starts with nine public tools and does not discover dotenv files.
 
 The opt-in private mode is a development interface only. Enable it only for an
 authorized local account by configuring `TUE_ENABLE_PRIVATE_READS=1` and the

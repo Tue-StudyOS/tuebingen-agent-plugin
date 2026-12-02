@@ -1,10 +1,12 @@
 {
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
   "mcpServers": {
     "tuebingen-study-local": {
       "type": "stdio",
-      "command": "${PLUGIN_ROOT}/.venv/bin/python",
-      "args": ["${PLUGIN_ROOT}/run.py"],
-      "cwd": "${PLUGIN_ROOT}"
+      "command": "python3",
+      "args": [
+        "${PLUGIN_ROOT}/launch.py"
+      ]
     }
   }
 }
