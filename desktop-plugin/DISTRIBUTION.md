@@ -7,10 +7,9 @@ to load the same launcher. Public use starts with no university account access.
 ## What this build is
 
 A developer-preview source package, suitable for evaluation from a checkout
-or ZIP when the official terms allow the intended access. The outer catalog
-descriptors can be published through the Tue-StudyOS Git repository when
-explicitly approved, with Sebastian Boehler as developer. That is not the same
-as either platform's official directory. No releases, tags, or paid hosted
+or ZIP when the official terms allow the intended access. The repository catalogs allow local
+installation through Tue-StudyOS, with Sebastian Boehler as developer. This is
+not the same as either platform's official directory. No releases, tags, or paid hosted
 runtime are needed to try the local package.
 
 ## Verification before wider use
@@ -32,3 +31,16 @@ runtime are needed to try the local package.
 
 [OpenAI desktop submission](https://developers.openai.com/plugins/deploy/desktop-only)
 · [Claude Code distribution](https://code.claude.com/docs/en/plugins/publish)
+
+## Publisher handoff
+
+The sources, license, local runtime, desktop privacy/terms metadata, icon and
+installation instructions are in this repository. Developer identity, submission and
+approval are independent of GitHub. Do not list the preview as University-approved
+or claim that private sign-in, cloud execution or mobile-only operation were validated.
+
+- **Claude:** use [Anthropic's developer portal](https://claude.ai/directory/manage)
+  to start an official directory submission, subject to eligibility and review.
+- **OpenAI:** use the [plugin submission instructions](https://developers.openai.com/plugins/deploy/submission)
+  after confirming the organization is eligible for desktop-local MCP and reviewing
+  the authentication and final bundle requirements.

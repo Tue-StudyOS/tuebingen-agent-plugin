@@ -24,5 +24,7 @@
       "my-stuwe.de",
       "www.my-stuwe.de"
     ]
-  }
+  },
+  "privacyPolicyUrl": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin/blob/main/desktop-plugin/PRIVACY.md",
+  "termsOfServiceUrl": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin/blob/main/desktop-plugin/TERMS.md"
 }

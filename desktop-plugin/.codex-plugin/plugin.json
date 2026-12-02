@@ -26,6 +26,9 @@
       "What study deadlines need my attention this week?"
     ],
     "composerIcon": "./assets/icon.png",
-    "logo": "./assets/icon.png"
+    "logo": "./assets/icon.png",
+    "websiteURL": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin/tree/main/desktop-plugin",
+    "privacyPolicyURL": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin/blob/main/desktop-plugin/PRIVACY.md",
+    "termsOfServiceURL": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin/blob/main/desktop-plugin/TERMS.md"
   }
 }

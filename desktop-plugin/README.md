@@ -18,7 +18,7 @@ Preparation resolves the checked-in lock into a user-local environment. It does
 not touch university accounts, and installing or launching the plugin never
 installs packages. Repeat preparation when an update changes the lockfile.
 
-**Claude Code 2.1.328 or newer** (from the repo marketplace once the catalog is pushed):
+**Claude Code 2.1.328 or newer** (from the Tue-StudyOS repo marketplace):
 
 ```text
 /plugin install tuebingen-study-desktop --marketplace Tue-StudyOS/tuebingen-agent-plugin
