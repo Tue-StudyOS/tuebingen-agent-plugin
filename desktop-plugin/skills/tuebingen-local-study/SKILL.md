@@ -14,6 +14,12 @@ community project, not the University of Tübingen.
   timestamp is not evidence that an exercise is mandatory.
 - If the local computer, session, or required service is unavailable, state what
   could not be verified. Do not equate missing results with no deadlines or exams.
+- If someone asks about access or a service is unreachable, use `campus_reachability`
+  once. A reachable endpoint is not an authenticated session; a failed check is
+  not proof that the VPN is off. Point to the official ZDV setup/status links the
+  tool returns. The user completes eduVPN activation and 2FA in the official app
+  on the same computer that runs the desktop plugin. Never try to bypass a VPN
+  requirement, connect a VPN on the user's behalf, or alter network settings.
 - Never ask for passwords, tokens, cookies, or student records in chat. Do not invoke
   raw wrappers, shell commands, alternative connectors, or login pages to recover
   access. Private reads must be enabled by the person outside this workflow.

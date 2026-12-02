@@ -5,10 +5,13 @@ from __future__ import annotations
 import asyncio
 import os
 
+from mcp.types import ToolAnnotations
+from reachability import campus_reachability
 from tue_api_wrapper.mcp_server import create_mcp_server
 
 PUBLIC = frozenset(
     {
+        "campus_reachability",
         "public_alma_current_lectures",
         "public_alma_program_filters",
         "public_alma_search_modules",
@@ -44,6 +47,15 @@ def main() -> None:
     groups = ("public", "study") if private_reads else ("public",)
     # The explicit path prevents discovery of a project or user's dotenv file.
     server = create_mcp_server(env_file="/dev/null", services=groups)
+    server.add_tool(
+        campus_reachability,
+        annotations=ToolAnnotations(
+            readOnlyHint=True,
+            destructiveHint=False,
+            idempotentHint=True,
+            openWorldHint=False,
+        ),
+    )
     allowed = PUBLIC | PRIVATE if private_reads else PUBLIC
     present = {tool.name for tool in asyncio.run(server.list_tools())}
     if not allowed <= present:

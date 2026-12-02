@@ -9,7 +9,7 @@ hosted by the publisher; this package starts one stdio process on the local comp
 Run `uv sync --frozen` in this directory (macOS/Linux with Python 3.11–3.13).
 Use `mcp.json` in a compatible desktop development install, or run
 `.venv/bin/python run.py` as a local stdio MCP server. The first run exposes only
-eight public tools. The runtime starts from the prepared environment, never
+nine public tools. The runtime starts from the prepared environment, never
 installs packages on invocation, and does not discover dotenv files.
 
 The opt-in private mode is a development interface only. Enable it only for an
@@ -25,6 +25,21 @@ Authentication running on a user's computer does **not** make model processing
 offline: if a user asks the host to summarize a private tool result, the selected
 result can be processed by that host. Review allowed data and platform controls
 before enabling this mode.
+
+## Off-campus access and eduVPN
+
+The [University’s ZDV setup page](https://uni-tuebingen.de/en/2178) points to
+the official eduVPN client and sign-in instructions. Some instructions require
+a University login. Follow the [current service status](https://uni-tuebingen.de/en/304541)
+for off-campus restrictions and second-factor enrollment requirements.
+
+Connect to the official University profile in the **eduVPN app** on the same
+machine that runs the plugin, then retry the affected tool. The plugin does not
+create, download or manage VPN profiles, pass VPN credentials through chat, or
+change system networking. Its `campus_reachability` tool uses one unauthenticated
+HEAD request per fixed service (Alma, ILIAS and Moodle), does not follow redirects
+and returns only reachability/status codes. It does not assert that a VPN is
+connected or sign-in has succeeded.
 
 ## Distribution status
 

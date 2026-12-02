@@ -6,9 +6,11 @@ import asyncio
 import sys
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+from reachability import probe
 from run import PRIVATE, PUBLIC
 
 
@@ -39,7 +41,21 @@ async def main() -> None:
         )
         assert await listed(work, enabled=False) == PUBLIC
         assert await listed(work, enabled=True) == PUBLIC | PRIVATE
-    print("Desktop stdio passed: eight public tools and four opt-in private reads.")
+    target = ("Test", "example.invalid", "/")
+    with patch("reachability.HTTPSConnection") as https:
+        connection = https.return_value
+        for code, expected in (
+            (302, "endpoint_reachable"),
+            (403, "access_restricted"),
+            (503, "temporarily_unavailable"),
+        ):
+            connection.getresponse.return_value.status = code
+            assert probe(target)["status"] == expected
+            connection.request.assert_called_with("HEAD", "/")
+        connection.request.side_effect = TimeoutError
+        assert probe(target)["status"] == "unreachable"
+    print("Desktop stdio passed: nine public tools and four opt-in private reads.")
+    print("eduVPN diagnostics passed: reachable, restricted, unavailable, timeout.")
 
 
 if __name__ == "__main__":
