@@ -1,0 +1,12 @@
+[project]
+name = "tuebingen-study-desktop"
+version = "0.1.0"
+description = "Local desktop integration for Tübingen course and deadline planning"
+requires-python = ">=3.11,<3.14"
+dependencies = ["tue-api-wrapper[mcp]==0.4.1", "mcp==1.30.0"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+tue-api-wrapper = { git = "https://github.com/Tue-StudyOS/tue-api-wrapper", rev = "e3b14150364411958f0d32b743c9384f637ebd21", subdirectory = "package" }

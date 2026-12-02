@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "tuebingen-study-local": {
+      "type": "stdio",
+      "command": "${PLUGIN_ROOT}/.venv/bin/python",
+      "args": ["${PLUGIN_ROOT}/run.py"],
+      "cwd": "${PLUGIN_ROOT}"
+    }
+  }
+}

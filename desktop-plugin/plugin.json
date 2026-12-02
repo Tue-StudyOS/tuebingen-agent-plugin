@@ -1,0 +1,23 @@
+{
+  "name": "tuebingen-study-desktop",
+  "version": "0.1.0",
+  "description": "Plan Tuebingen courses and deadlines with a local, opt-in, read-only helper.",
+  "author": { "name": "Sebastian Boehler" },
+  "homepage": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin",
+  "repository": "https://github.com/Tue-StudyOS/tuebingen-agent-plugin",
+  "license": "Apache-2.0",
+  "keywords": ["tuebingen", "education", "local", "study-planning"],
+  "skills": "./skills/",
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true,
+      "interface": {
+        "displayName": "Tuebingen Study",
+        "shortDescription": "Independent, local-first study planning",
+        "developerName": "Sebastian Boehler",
+        "category": "Education",
+        "defaultPrompt": ["What study deadlines need my attention this week?"]
+      }
+    }
+  }
+}

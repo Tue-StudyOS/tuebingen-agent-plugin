@@ -9,6 +9,12 @@ in compatible ChatGPT, Codex, and MCP clients.
 > [!IMPORTANT]
 > This community project is not an official service of the University of Tuebingen. University and service names identify interoperable systems; they do not imply endorsement.
 
+## Desktop developer preview
+
+The independent [local-first desktop package](desktop-plugin/) runs on a user's computer
+with no publisher-operated server. It is separate from the hosted implementation described
+below. No University credentials go into chat; the private development mode is off by default.
+
 ## Status
 
 The current implementation is a hosted-ready, single-container MCP and OAuth service. The public
