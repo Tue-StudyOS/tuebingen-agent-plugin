@@ -5,15 +5,11 @@ from secrets import token_bytes
 from typing import cast
 
 from mcp.server import MCPServer
-from mcp.server.auth.middleware.auth_context import AuthContextMiddleware
-from mcp.server.auth.middleware.bearer_auth import BearerAuthBackend
 from mcp.server.auth.provider import ProviderTokenVerifier, TokenVerifier
 from mcp.server.auth.routes import create_auth_routes, create_protected_resource_routes
 from mcp.server.auth.settings import ClientRegistrationOptions, RevocationOptions
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import AnyHttpUrl
-from starlette.middleware.authentication import AuthenticationMiddleware
-from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import BaseRoute, Route
@@ -34,7 +30,6 @@ from tuebingen_plugin.discovery_tools import register_private_discovery_tools
 from tuebingen_plugin.domain_challenge import openai_domain_challenge_route
 from tuebingen_plugin.ilias_tools import register_ilias_tools
 from tuebingen_plugin.mail_tools import register_mail_tools
-from tuebingen_plugin.mcp_transport import StatelessMcpTransportMiddleware
 from tuebingen_plugin.moodle_tools import register_moodle_tools
 from tuebingen_plugin.oauth_provider import SUPPORTED_SCOPES, SelfHostedOAuthProvider
 from tuebingen_plugin.oauth_routes import alma_oauth_routes
@@ -42,8 +37,7 @@ from tuebingen_plugin.oauth_store import EncryptedSQLiteOAuthStore, InMemoryOAut
 from tuebingen_plugin.ppi_tools import register_ppi_tools
 from tuebingen_plugin.public_client import PublicClientFactory
 from tuebingen_plugin.public_tools import register_public_tools
-from tuebingen_plugin.request_limits import RequestBodyLimitMiddleware
-from tuebingen_plugin.scope_guard import McpToolScopeGuard, private_tool_scopes
+from tuebingen_plugin.server_middleware import secure_transport
 from tuebingen_plugin.service_login import (
     Authenticator,
     OAuthServiceConnector,
@@ -288,20 +282,9 @@ def create_app(
     )
     app.router.routes = [*public_routes, *app.router.routes]
 
-    verifier = token_verifier or ProviderTokenVerifier(provider)
-    scope_guard = McpToolScopeGuard(
-        AuthContextMiddleware(cast(ASGIApp, app)),
-        tool_scopes=private_tool_scopes(),
-        resource_metadata_url=(
-            f"{str(config.public_base_url).rstrip('/')}"
-            "/.well-known/oauth-protected-resource/mcp"
-        ),
-        invalidate_token=provider.revoke_token,
+    return secure_transport(
+        cast(ASGIApp, app),
+        config=config,
+        verifier=token_verifier or ProviderTokenVerifier(provider),
+        provider=provider,
     )
-    authenticated = AuthenticationMiddleware(
-        scope_guard,
-        backend=BearerAuthBackend(verifier),
-    )
-    limited = RequestBodyLimitMiddleware(authenticated)
-    post_only_mcp = StatelessMcpTransportMiddleware(limited, path="/mcp")
-    return TrustedHostMiddleware(post_only_mcp, allowed_hosts=list(config.hosts))
