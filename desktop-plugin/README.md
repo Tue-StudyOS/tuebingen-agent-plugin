@@ -33,8 +33,11 @@ the official eduVPN client and sign-in instructions. Some instructions require
 a University login. Follow the [current service status](https://uni-tuebingen.de/en/304541)
 for off-campus restrictions and second-factor enrollment requirements.
 
-Connect to the official University profile in the **eduVPN app** on the same
-machine that runs the plugin, then retry the affected tool. The plugin does not
+Get the [official eduVPN app](https://app.eduvpn.org/), choose Universität
+Tübingen and sign in with MFA on the same machine that runs the plugin. Retry
+the affected tool after connecting. The [direct ZDV eduVPN portal](https://eduvpn.zdv.uni-tuebingen.de/)
+is also available for user-managed access. The portal may offer configurations
+for supported VPN clients after sign-in; which ones Tübingen offers was not verified. The plugin does not
 create, download or manage VPN profiles, pass VPN credentials through chat, or
 change system networking. Its `campus_reachability` tool uses one unauthenticated
 HEAD request per fixed service (Alma, ILIAS and Moodle), does not follow redirects

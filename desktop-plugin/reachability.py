@@ -6,6 +6,8 @@ from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPException, HTTPSConnection
 
 VPN_SETUP = "https://uni-tuebingen.de/en/2178"
+VPN_PORTAL = "https://eduvpn.zdv.uni-tuebingen.de/"
+VPN_APP = "https://app.eduvpn.org/"
 SERVICE_STATUS = (
     "https://uni-tuebingen.de/en/facilities/zentrum-fuer-datenverarbeitung/"
     "it-security-incident/"
@@ -46,6 +48,8 @@ def campus_reachability() -> dict[str, object]:
     return {
         "services": services,
         "vpn_setup": VPN_SETUP,
+        "vpn_portal": VPN_PORTAL,
+        "vpn_client_downloads": VPN_APP,
         "university_service_status": SERVICE_STATUS,
         "interpretation": (
             "Endpoint reachability does not establish a working account session or detect "

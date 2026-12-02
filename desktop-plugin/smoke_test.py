@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
-from reachability import probe
+from reachability import campus_reachability, probe
 from run import PRIVATE, PUBLIC
 
 
@@ -54,6 +54,10 @@ async def main() -> None:
             connection.request.assert_called_with("HEAD", "/")
         connection.request.side_effect = TimeoutError
         assert probe(target)["status"] == "unreachable"
+    with patch("reachability.probe", return_value={"status": "endpoint_reachable"}):
+        links = campus_reachability()
+        assert links["vpn_portal"] == "https://eduvpn.zdv.uni-tuebingen.de/"
+        assert links["vpn_client_downloads"] == "https://app.eduvpn.org/"
     print("Desktop stdio passed: nine public tools and four opt-in private reads.")
     print("eduVPN diagnostics passed: reachable, restricted, unavailable, timeout.")
 
