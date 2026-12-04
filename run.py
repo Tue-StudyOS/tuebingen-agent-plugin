@@ -6,6 +6,7 @@ import asyncio
 import os
 
 from mcp.types import ToolAnnotations
+from quiz_status import ilias_quiz_status
 from reachability import campus_reachability
 from tue_api_wrapper.mcp_server import create_mcp_server
 
@@ -24,6 +25,7 @@ PUBLIC = frozenset(
 )
 PRIVATE = frozenset(
     {
+        "ilias_quiz_status",
         "study_alma_exams",
         "study_ilias_assignment_deadlines",
         "study_radar_read",
@@ -47,15 +49,15 @@ def main() -> None:
     groups = ("public", "study") if private_reads else ("public",)
     # The explicit path prevents discovery of a project or user's dotenv file.
     server = create_mcp_server(env_file="/dev/null", services=groups)
-    server.add_tool(
-        campus_reachability,
-        annotations=ToolAnnotations(
-            readOnlyHint=True,
-            destructiveHint=False,
-            idempotentHint=True,
-            openWorldHint=False,
-        ),
+    read_only = ToolAnnotations(
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
     )
+    server.add_tool(campus_reachability, annotations=read_only)
+    if private_reads:
+        server.add_tool(ilias_quiz_status, annotations=read_only)
     allowed = PUBLIC | PRIVATE if private_reads else PUBLIC
     present = {tool.name for tool in asyncio.run(server.list_tools())}
     if not allowed <= present:

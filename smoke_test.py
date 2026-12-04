@@ -12,6 +12,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from reachability import campus_reachability, probe
 from run import PRIVATE, PUBLIC
+from tue_api_wrapper.ilias_quizzes import IliasQuiz
 
 
 async def listed(cwd: str, *, enabled: bool) -> set[str]:
@@ -30,7 +31,46 @@ async def listed(cwd: str, *, enabled: bool) -> set[str]:
         ClientSession(read, write) as session,
     ):
         await session.initialize()
-        return {tool.name for tool in (await session.list_tools()).tools}
+        tools = {tool.name: tool for tool in (await session.list_tools()).tools}
+        assert ("ilias_quiz_status" in tools) == enabled
+        if enabled:
+            quiz = tools["ilias_quiz_status"]
+            assert quiz.annotations is not None
+            assert quiz.annotations.readOnlyHint is True
+            assert quiz.annotations.destructiveHint is False
+            assert list(quiz.inputSchema["properties"]) == ["quiz_id"]
+            invalid = await session.call_tool("ilias_quiz_status", {"quiz_id": 0})
+            assert invalid.isError, "An invalid ref_id must fail before contacting ILIAS"
+        return set(tools)
+
+
+def check_quiz_status() -> None:
+    from quiz_status import ilias_quiz_status
+
+    with patch("quiz_status.TuebingenAuthenticatedClient") as authenticated, patch(
+        "quiz_status.UniversityCredentials.from_env"
+    ) as credentials:
+        client = authenticated.return_value
+        for attempts, status in (
+            (1, "recorded_attempt"),
+            (0, "no_attempt"),
+            (None, "status_unavailable"),
+        ):
+            client.ilias.quiz.return_value = IliasQuiz(
+                "Example quiz", "https://example.invalid/private", "Tomorrow", None, attempts
+            )
+            result = ilias_quiz_status(12345)
+            assert result == {
+                "title": "Example quiz",
+                "url": "https://ovidius.uni-tuebingen.de/goto.php/tst/12345",
+                "opens_at": "Tomorrow",
+                "closes_at": None,
+                "completed_attempts": attempts,
+                "status": status,
+            }
+            client.ilias.quiz.assert_called_with("12345")
+            client.close.assert_called()
+            credentials.assert_called_with("/dev/null")
 
 
 async def main() -> None:
@@ -41,6 +81,7 @@ async def main() -> None:
         )
         assert await listed(work, enabled=False) == PUBLIC
         assert await listed(work, enabled=True) == PUBLIC | PRIVATE
+    check_quiz_status()
     target = ("Test", "example.invalid", "/")
     with patch("reachability.HTTPSConnection") as https:
         connection = https.return_value
@@ -58,7 +99,7 @@ async def main() -> None:
         links = campus_reachability()
         assert links["vpn_portal"] == "https://eduvpn.zdv.uni-tuebingen.de/"
         assert links["vpn_client_downloads"] == "https://app.eduvpn.org/"
-    print("Desktop stdio passed: nine public tools and four opt-in private reads.")
+    print("Desktop stdio passed: nine public tools and five opt-in private reads.")
     print("eduVPN diagnostics passed: reachable, restricted, unavailable, timeout.")
 
 

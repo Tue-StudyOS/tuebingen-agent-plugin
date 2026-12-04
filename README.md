@@ -46,8 +46,16 @@ authorized local account by configuring `TUE_ENABLE_PRIVATE_READS=1` and the
 existing wrapper's local process credentials outside chat. No password is a tool
 parameter, stored by this plugin or combined into an install package. Private
 tools remain absent by default. Exact allowlisting excludes mail, raw records,
-quizzes and registration/submission/write tools. The private development subset
-is upcoming study items, exam dates, ILIAS deadlines and timetable.
+quiz questions and answer or submission actions, and all registration/write
+tools. The private development subset is upcoming study items, exam dates,
+ILIAS deadlines and quiz status, and timetable.
+
+`ilias_quiz_status` reads one quiz by its ILIAS test object `ref_id`. It returns
+a link, the ILIAS opening and closing labels, and whether a completed attempt
+is recorded. A hidden count is not zero, and an attempt is not a grade or
+confirmation of exam eligibility. Use the course's published deadline if it is
+earlier than the ILIAS availability window. The tool does not open an attempt
+or read, save, or submit answers.
 The test suite uses synthetic local inputs; no live student login is tested by CI.
 
 Authentication running on a user's computer does **not** make model processing

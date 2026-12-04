@@ -1,6 +1,6 @@
 ---
 name: tuebingen-local-study
-description: Help Tübingen students plan their week from an authorized local timetable, exam dates and assignment deadlines, or locate public course information.
+description: Help Tübingen students plan their week from an authorized local timetable, exam dates, quiz status and assignment deadlines, or locate public course information.
 ---
 
 Use the Tuebingen Study local desktop MCP tools when present. This is an independent
@@ -12,6 +12,11 @@ community project, not the University of Tübingen.
   then fetch only the relevant course deadlines, exam dates or timetable. Report the
   source and the timezone. Distinguish required, optional, and not confirmed; a due
   timestamp is not evidence that an exercise is mandatory.
+- To verify a quiz the user names, use `ilias_quiz_status` with its test object
+  `ref_id` from the ILIAS course link, not an attempt ID. Report whether an
+  attempt was recorded, no completed attempt was shown, or status was unavailable.
+  Do not infer a grade or exam eligibility. Distinguish the ILIAS availability
+  window from the course's published deadline.
 - If the local computer, session, or required service is unavailable, state what
   could not be verified. Do not equate missing results with no deadlines or exams.
 - If someone asks about access or a service is unreachable, use `campus_reachability`
